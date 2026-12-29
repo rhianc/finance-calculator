@@ -88,7 +88,8 @@
   .stage .chart-box.tall { position: relative; }
   .legend i.bar { height: 0.7rem; width: 0.55rem; border-radius: 2px; }
   .legend i.dash { height: 0; border-radius: 0; border-top: 2px dashed currentColor; background: none; }
-  .row-body .plot-name { margin-top: 0.9rem; }
+  #save-years .plot-name { margin-top: 0.9rem; }
+  .safe { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
   .plan-table { margin-top: 0.9rem; }
   .start-empty {
     margin: 0.35rem 0 0;
@@ -437,21 +438,29 @@
       <details class="row" id="schedule">
         <summary><span class="q">How much to save?</span><span class="a" id="schedule-a"></span></summary>
         <div class="row-body">
-          <div class="pills small" role="radiogroup" aria-label="Plan for how many markets">
-            <button type="button" data-conf="0" aria-pressed="true">9 of 10 markets</button>
-            <button type="button" data-conf="1" aria-pressed="false">3 of 4</button>
-            <button type="button" data-conf="2" aria-pressed="false">Half</button>
+          <div class="safe">
+            <span class="plot-name">How safe?</span>
+            <div class="pills small" role="radiogroup" aria-label="How many markets the money should last in">
+              <button type="button" data-conf="0" aria-pressed="true">Lasts in 9 of 10</button>
+              <button type="button" data-conf="1" aria-pressed="false">3 of 4</button>
+              <button type="button" data-conf="2" aria-pressed="false">Half</button>
+            </div>
           </div>
           <p class="save-big" id="save-big">Counting…</p>
           <p class="save-sub" id="save-sub"></p>
           <p class="start-empty" id="start-empty" hidden></p>
-          <p class="fine" id="save-path"></p>
-          <p class="plot-name">What to save each year</p>
+          <div id="save-years" hidden>
+          <p class="plot-name">What to save each year from here</p>
+          <p class="fine">If markets are typical you can ease off. If they are weak you save more, for longer.</p>
           <div class="chart-box tall">
             <canvas id="startChart" role="img" aria-label="What to save each year"></canvas>
           </div>
           <div class="legend" id="start-legend"></div>
-          <table class="plan-table" id="plan-table"></table>
+          <details class="why">
+            <summary>See the numbers</summary>
+            <table class="plan-table" id="plan-table"></table>
+          </details>
+          </div>
           <p class="fine" id="plan-lead"></p>
         </div>
       </details>
@@ -603,6 +612,6 @@
 <script src="js/growth.js?v=1"></script>
 <script src="js/taxes.js?v=14"></script>
 <script src="js/state-retire.js?v=1"></script>
-<script type="module" src="js/retirement.js?v=34"></script>
+<script type="module" src="js/retirement.js?v=35"></script>
 </body>
 </html>

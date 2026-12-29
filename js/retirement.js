@@ -665,10 +665,10 @@ function barGeometry(w, first, last) {
 }
 
 /**
- * Both charts on this page: a bar for every age in a typical market, a dashed line for a worse one, and optionally a
- * thin line to compare. `key` lists what is drawn and doubles as the read-out when an age is picked.
+ * Both charts on this page: a bar for every age in a typical market, a dashed line for a worse one.
+ * `key` lists what is drawn and doubles as the read-out when an age is picked.
  */
-function drawBars(canvas, legend, { first, bars, dash, line, mark, labels, key, hover, note }) {
+function drawBars(canvas, legend, { first, bars, dash, mark, labels, key, hover, note }) {
   const w = canvas.parentElement.clientWidth;
   const h = canvas.parentElement.clientHeight;
   if (w < 10 || h < 10) return;
@@ -685,7 +685,7 @@ function drawBars(canvas, legend, { first, bars, dash, line, mark, labels, key, 
   const g = barGeometry(w, first, last);
   const padT = 20;
   const padB = 22;
-  const top = Math.max(1000, ...bars.map((b) => b.v), ...dash.filter((v) => v != null), ...(line || []));
+  const top = Math.max(1000, ...bars.map((b) => b.v), ...dash.filter((v) => v != null));
   const step = niceCeil(top / 4);
   const rows = Math.max(2, Math.ceil(top / step - 1e-9));
   const yOf = (v) => padT + (1 - v / (step * rows)) * (h - padT - padB);
@@ -740,7 +740,6 @@ function drawBars(canvas, legend, { first, bars, dash, line, mark, labels, key, 
     ctx.stroke();
     ctx.restore();
   };
-  if (line) stroke(line, ink, 1.4, []);
   stroke(dash, themeColor("--rent"), 2.2, [6, 4]);
   if (mark != null) {
     const x = g.xOf(mark) - g.slot / 2;
@@ -891,62 +890,43 @@ function paintSave(res, conf, hover, $) {
   const now = plan.typical[0];
   const limit = input.mega ? "401(k) and mega backdoor" : "401(k)";
   const stop = stopAge(plan.typical);
-  const stopRough = stopAge(plan.rough);
 
   // The answer: this year's amount.
   const big = $("save-big");
   const sub = $("save-sub");
-  const pathLine = $("save-path");
   const banner = $("start-empty");
   if (now.over) {
     big.classList.add("over");
     big.textContent = "More than the " + limit + " takes";
     sub.textContent = "Even the limit is not enough. You save " + money(you[0].saved) + " now (" + payPct(you[0].payShare) + " of pay).";
-    pathLine.textContent = "";
     banner.hidden = !!input.mega;
     banner.innerHTML = input.mega ? "" : 'The mega backdoor raises the limit to $72,000. <button type="button" data-turn-mega="1">Try it</button>';
   } else {
     banner.hidden = true;
     big.classList.remove("over");
     big.innerHTML = money(now.saved) + '<span class="save-unit"> this year</span>';
-    sub.textContent = payPct(now.payShare) + " of pay. You save " + money(you[0].saved) + " now.";
-    const at = (rows, age) => rows.find((r) => r.age === age);
-    const marks = [input.age + 10, input.age + 20].filter((a) => a < input.retireAge && (stop == null || a < stop));
-    let text = "Typical markets: " + marks.map((a) => "about " + money(Math.round(at(typ, a).saved / 500) * 500) + " at " + a).join(", ");
-    text += stop != null ? (marks.length ? ", then " : "") + "nothing from " + stop + "." : (marks.length ? ", " : "") + "saving until " + input.retireAge + ".";
-    const roughFit = rough.filter((r) => !r.over);
-    const roughOver = plan.rough.find((r) => r.over);
-    if (roughFit.length) {
-      const peak = roughFit.reduce((m, r) => (r.saved > m.saved ? r : m), roughFit[0]);
-      text += " Below average: up to " + money(Math.round(peak.saved / 500) * 500) + " a year around " + peak.age +
-        (roughOver ? ", and past the limit from " + roughOver.age : stopRough != null ? ", nothing from " + stopRough : "") + ".";
-    }
-    pathLine.textContent = text;
+    sub.textContent = payPct(now.payShare) + " of pay, to last in " + PLAN_FOR[conf].name + ". You save " + money(you[0].saved) + " now.";
   }
 
   paintPlanTable(res, conf, $, typ, rough);
 
-  const [green, warm, ink] = ["--good", "--rent", "--ink"].map(themeColor);
+  const [green, warm] = ["--good", "--rent"].map(themeColor);
   const amount = (r) => (r.over ? "over the limit" : r.saved > 0 ? moneyShort(r.saved) : "nothing");
   const labels = [];
   if (now.over) labels.push({ age: input.age + (input.retireAge - input.age) / 3, v: typ[0].saved, text: "The limit, not enough", color: warm });
-  else labels.push({ age: input.age, v: now.saved, text: "Save " + moneyShort(now.saved) + " now", color: green });
   if (stop != null) labels.push({ age: stop, v: 0, text: "Can stop at " + stop, color: green });
-  labels.push({ age: input.retireAge - 1, v: you[you.length - 1].saved, text: "What you save now", color: ink });
   const key = [];
-  if (typ.some((r) => !r.over)) key.push({ name: "Typical market", color: green, kind: "bar", at: (i) => amount(typ[i]) });
-  if (typ.some((r) => r.over)) key.push({ name: "Limit, not enough", color: warm, kind: "bar", at: (i) => (typ[i].over ? moneyShort(typ[i].saved) : "no") });
-  if (rough.some((r) => !r.over)) key.push({ name: "Weak market, 1 in 4", color: warm, kind: "dash", at: (i) => amount(rough[i]) });
-  key.push({ name: "What you save now", color: ink, at: (i) => moneyShort(you[i].saved) });
+  if (typ.some((r) => !r.over)) key.push({ name: "If markets are typical", color: green, kind: "bar", at: (i) => amount(typ[i]) });
+  if (typ.some((r) => r.over)) key.push({ name: "The limit, not enough", color: warm, kind: "bar", at: (i) => (typ[i].over ? moneyShort(typ[i].saved) : "no") });
+  if (rough.some((r) => !r.over)) key.push({ name: "If markets are weak", color: warm, kind: "dash", at: (i) => amount(rough[i]) });
   drawBars($("startChart"), $("start-legend"), {
     first: input.age,
     bars: typ.map((r, i) => ({ v: r.saved, color: r.over ? warm : green, alpha: r.over ? 0.45 : i === 0 ? 1 : 0.62 })),
     dash: rough.map((r) => (r.over ? null : r.saved)),
-    line: you.map((r) => r.saved),
     labels,
     hover,
     key,
-    note: big.textContent + ". " + pathLine.textContent,
+    note: "What to save each year. " + big.textContent + "." + (stop != null ? " In typical markets you can stop at " + stop + "." : ""),
   });
 }
 
@@ -956,11 +936,11 @@ function paintPlanTable(res, conf, $, typ, rough) {
   const plan = res.plans[conf] || res.plans[0];
   const lead = $("plan-lead");
   const table = $("plan-table");
-  lead.textContent = "Save this year's amount, then check again next year. Each amount lasts in " + spec.name + " from the balance you would have then." +
-    (input.matchRate * input.matchUp > 0 ? " Your employer's match comes on top. Even once you can stop, saving enough to get it is free money." : "");
+  // With every year over the limit there is nothing to draw: the headline already says so.
   const none = plan.typical.every((r) => r.over) && plan.rough.every((r) => r.over);
-  table.hidden = none;
-  if (none) lead.textContent = "No year fits under the limit. Retire later, spend less, or try the mega backdoor.";
+  $("save-years").hidden = none;
+  if (none) lead.textContent = "Retire later, spend less, or try the mega backdoor.";
+  else lead.textContent = input.matchRate * input.matchUp > 0 ? "Your employer's match comes on top. Even once you can stop, save enough to get it." : "";
   const ages = [input.age];
   for (let a = Math.ceil((input.age + 1) / 5) * 5; a < input.retireAge; a += 5) ages.push(a);
   if (ages[ages.length - 1] !== input.retireAge - 1 && input.retireAge - 1 > input.age) ages.push(input.retireAge - 1);
@@ -973,8 +953,8 @@ function paintPlanTable(res, conf, $, typ, rough) {
     if (r.payShare === 0) return '<span class="zero">$0, stop</span>';
     return money(Math.round(r.saved / 100) * 100);
   };
-  const head = "<thead><tr><th>Age</th><th>Save, typical markets</th><th class=\"hide-sm\">Of take-home</th>" +
-    '<th class="hide-sm">Balance then</th><th>Save, below average</th></tr></thead>';
+  const head = "<thead><tr><th>Age</th><th>If typical</th><th class=\"hide-sm\">Of take-home</th>" +
+    '<th class="hide-sm">Balance then</th><th>If weak</th></tr></thead>';
   const body = ages.map((a) => {
     const i = a - input.age;
     const t = (a === input.age ? plan.typical : typ)[i];
