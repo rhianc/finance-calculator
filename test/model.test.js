@@ -2,6 +2,7 @@ load('js/taxes.js');
 load('js/model.js');
 load('js/markets.js');
 load('js/rental-model.js');
+load('js/rental-race.js');
 
 var M = FinanceModel;
 var failed = 0;
@@ -428,6 +429,55 @@ var rs = rSell.points[rSell.points.length - 1];
 check('kept rental pays no sale or stock tax', rk.saleTax === 0 && rk.sideTax === 0 && rk.stockTax === 0);
 near('kept rental is market value less loan plus side account', rk.rentalNominal, rk.home - rk.balance + rk.side, 1e-6);
 check('selling the rental costs more than keeping it', rs.rentalNominal < rk.rentalNominal);
+
+// Rental: indexed taxes, refinancing, operator inputs, and the numbers landlords quote.
+near('indexing scales the whole tax bill when no fixed-dollar threshold is near',
+  RM.ordinaryOnExtra({ filingStatus: 'mfj', income: 100000, stateCode: 'CA', cityName: '' }, 40000, 2),
+  2 * RM.ordinaryOnExtra({ filingStatus: 'mfj', income: 100000, stateCode: 'CA', cityName: '' }, 20000, 1), 1e-6);
+check('the $25,000 loss allowance fades as nominal income passes $150,000',
+  RM.yearPosition({ income: 90000 }, -20000, 0, 1).recognized === -20000 && RM.yearPosition({ income: 90000 }, -20000, 0, 1.8).recognized === 0);
+near('gain tax matches the tax rules in year one', RM.gainTax(tx, 80000, 200000, true, 1),
+  TaxRules.taxOnGain({ status: 'mfj', state: 'TX', city: '', income: 200000, taxableGain: 80000, longTerm: true }), 1e-6);
+var mt = RM.metrics(rp);
+near('cap rate is rent less expenses over the price', mt.capRate, (2600 * 0.95 * 0.92 * 12 - 4000 - 1500 - 4000) / 400000, 1e-9);
+var evenRun = RM.metrics(RM.project(Object.assign({}, rentalBase, { rentMonth: mt.breakEvenRent })));
+near('at the break-even rent the cash flow before tax is zero', evenRun.cashOnCash, 0, 1e-9);
+var refi = RM.project(Object.assign({}, rentalBase, { refiYear: 1, refiRate: 0.04 }));
+check('refinancing to a lower rate cuts the payment', refi.points[14].payment < rp.points[14].payment && refi.points[13].refiCost > 0);
+var extra = RM.project(Object.assign({}, rentalBase, { horizonYears: 30, extraMonth: 1000 }));
+check('extra principal pays the loan off early', extra.points[240].balance === 0);
+var deal = RM.project(Object.assign({}, rentalBase, { discount: 0.15, downPayment: 85000 }));
+near('buying under market borrows against the price paid', deal.loan, 400000 * 0.85 - 85000, 1e-6);
+near('but the home is worth the market price', deal.points[0].home, 400000, 1e-6);
+check('buying under market earns more', RM.returns(deal).home > RM.returns(rp).home);
+var even30 = RM.breakEvenRate(Object.assign({}, rentalBase, { horizonYears: 10 }));
+near('at the break-even loan rate, borrowing neither helps nor hurts',
+  RM.returns(RM.project(Object.assign({}, rentalBase, { horizonYears: 10, annualRate: even30.rate }))).home, even30.cashReturn, 1e-4);
+
+// The race: rentals that grow against the same savings in stocks.
+var RR = RentalRace;
+var calm = { stock: 0, common: 0, carry: 0, stockLink: 0, metro: 0, house: 0, rent: 0 };
+var raceBase = Object.assign({}, rentalBase, { horizonYears: 30, homeAppreciation: 0.03, rentGrowth: 0.03, stockReturn: 0.079, stockVol: 0.19, rentMonth: 3000 });
+var none = RR.run(raceBase, { startCash: 1000, saveMonth: 0, sims: 20 }, 'equity', false).end;
+near('if you can never buy, both sides hold the same stocks', none.home.mid, none.stock.mid, 1e-6);
+check('and nobody is ahead', none.ahead === 0 && none.homes === 0);
+var solo = RM.project(raceBase).points;
+var soloGap = solo[360].rentalReal - solo[360].stockReal;
+var calmRun = RR.run(raceBase, { startCash: 200000, saveMonth: 2000, reserveMonths: 0, sims: 1, risk: calm }, 'one', false).end;
+near('with no surprises, one home in the race agrees with the month-by-month model', calmRun.home.mid - calmRun.stock.mid, soloGap, Math.max(12000, Math.abs(soloGap) * 0.12));
+var again = RR.run(raceBase, { sims: 40, maxHomes: 10 }, 'equity', true);
+check('the same settings give the same answer', again.end.home.mid === RR.run(raceBase, { sims: 40, maxHomes: 10 }, 'equity', true).end.home.mid);
+check('the count never passes the limit', again.rows.every(function (row) { return row.homes <= 10; }));
+check('more than one home gets bought', again.end.homes > 1);
+var saver = RR.run(raceBase, { sims: 40, maxHomes: 10 }, 'save', true);
+check('borrowing on equity owes more along the way than saving up', again.rows[12].debt > saver.rows[12].debt);
+check('borrowing on equity owns at least as many homes', again.rows[12].homes >= saver.rows[12].homes);
+check('margin calls happen to stocks on a loan, and not when stocks never move',
+  again.margin.called > 0.5 && RR.run(raceBase, { sims: 1, risk: calm }, 'one', true).margin.called === 0);
+var thin = Object.assign({}, raceBase, { rentMonth: 2200 });
+var strict = RR.run(thin, { saveMonth: 8000, sims: 20, maxHomes: 10, lenderRoom: 0, startCash: 150000 }, 'equity', false).end;
+var loose = RR.run(thin, { saveMonth: 8000, sims: 20, maxHomes: 10, lenderRoom: 0.5, startCash: 150000 }, 'equity', false).end;
+check('a stricter lender means fewer homes', strict.homes < loose.homes);
 
 if (failed) {
   print(failed + ' failed');

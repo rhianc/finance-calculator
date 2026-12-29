@@ -764,3 +764,41 @@ footer a { color: var(--house); }
   html { scroll-behavior: auto; }
   .control, select.bare { transition: none; }
 }
+
+/* Rental page: the race and its controls. */
+.race-box { position: relative; height: 300px; width: 100%; }
+
+.segment {
+  display: flex;
+  gap: 0.15rem;
+  margin: 0.9rem 0 0.4rem;
+  padding: 0.22rem;
+  background: var(--soft);
+  border-radius: 999px;
+}
+
+.segment button {
+  flex: 1 1 0;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segment button[aria-pressed="true"] { background: var(--field); color: var(--ink); }
+
+.segment button:focus-visible { outline: 2px solid var(--house); outline-offset: 1px; }
+
+.segment + .fine { margin-bottom: 0.9rem; }
+
+tr.here td { font-weight: 650; }
+
+@media (max-width: 640px) {
+  .race-box { height: 240px; }
+  #ways-body td, #year-body td, #scale-body td, #edge-body td { font-size: 0.85rem; padding-left: 0.3rem; }
+}

@@ -22,13 +22,23 @@
     var status = src.filingStatus === 'single' ? 'single' : 'mfj';
     var price = Math.max(0, finite(src.price, 0));
     var growth = src.taxGrowth;
+    var discount = clamp(finite(src.discount, 0), 0, 0.6);
     if (growth !== 'prop13' && growth !== 'inflation') growth = 'market';
     return {
       // 'sell': cash out at the end, with selling costs, recapture, and tax on both sides' gains.
       // 'keep': hold everything at market value, nothing sold, no tax at the end.
       exit: src.exit === 'keep' ? 'keep' : 'sell',
+      // `price` is what the home is worth. An operator can pay less than that, and can put work into it.
       price: price,
-      downPayment: clamp(finite(src.downPayment, 0), 0, price),
+      discount: discount,
+      downPayment: clamp(finite(src.downPayment, 0), 0, price * (1 - discount)),
+      rehabRate: clamp(finite(src.rehabRate, 0), 0, 1),
+      rehabValue: clamp(finite(src.rehabValue, 1), 0, 5),
+      hoursMonth: clamp(finite(src.hoursMonth, 0), 0, 700),
+      hourValue: Math.max(0, finite(src.hourValue, 0)),
+      extraMonth: Math.max(0, finite(src.extraMonth, 0)),
+      refiYear: clamp(Math.round(finite(src.refiYear, 0)), 0, 50),
+      refiRate: clamp(finite(src.refiRate, 0), 0, 0.5),
       annualRate: clamp(finite(src.annualRate, 0), 0, 0.5),
       years: clamp(finite(src.years, 30), 0, 50),
       horizonYears: clamp(finite(src.horizonYears, 30), 0, 50),
@@ -77,29 +87,50 @@
     return 25000 * (150000 - income) / 50000;
   }
 
-  function ordinaryOnExtra(spec, extra) {
+  // Income and the tax brackets both rise with inflation: `ix` is how far prices have come since year one.
+  // The NIIT threshold and the $25,000 loss allowance are fixed dollars in the law, so they do not.
+  function niitOn(spec, amount, total) {
+    var threshold = spec.filingStatus === 'single' ? 200000 : 250000;
+    return 0.038 * Math.min(Math.max(0, amount), Math.max(0, total - threshold));
+  }
+
+  // Tax on a long- or short-term gain stacked on `base` income, both in that year's dollars.
+  function gainTax(spec, gain, base, longTerm, ix) {
     var Rules = root.TaxRules;
-    if (!Rules || !extra) return 0;
+    if (!Rules || !(gain > 0)) return 0;
+    ix = ix || 1;
+    base = Math.max(0, base);
+    var real = Rules.taxOnGain({
+      status: spec.filingStatus,
+      state: spec.stateCode,
+      city: spec.cityName,
+      income: base / ix,
+      taxableGain: gain / ix,
+      longTerm: longTerm
+    });
+    return ix * (real - niitOn(spec, gain / ix, (base + gain) / ix)) + niitOn(spec, gain, base + gain);
+  }
+
+  function ordinaryOnExtra(spec, extraNominal, ix) {
+    var Rules = root.TaxRules;
+    if (!Rules || !extraNominal) return 0;
+    ix = ix || 1;
+    var extra = extraNominal / ix;
     var status = spec.filingStatus;
     var income = spec.income;
     var std = status === 'single' ? 16100 : 32200;
     var fed = Rules.ordinaryTax(status, Math.max(0, income + extra - std)) - Rules.ordinaryTax(status, Math.max(0, income - std));
     var state = Rules.stateIncomeTax(spec.stateCode, status, Math.max(0, income + extra), 0, spec.cityName)
       - Rules.stateIncomeTax(spec.stateCode, status, income, 0, spec.cityName);
-    var niit = 0;
-    if (extra > 0) {
-      var threshold = status === 'single' ? 200000 : 250000;
-      niit = 0.038 * Math.min(extra, Math.max(0, income + extra - threshold));
-    }
-    return fed + Math.max(-1e12, state) + niit;
+    return ix * (fed + state) + niitOn(spec, extraNominal, income * ix + extraNominal);
   }
 
-  function yearPosition(spec, ytdProfit, suspendedStart) {
+  function yearPosition(spec, ytdProfit, suspendedStart, ix) {
     if (ytdProfit >= 0) {
       var use = Math.min(Math.max(0, suspendedStart), ytdProfit);
       return { recognized: ytdProfit - use, suspended: Math.max(0, suspendedStart) - use };
     }
-    var allowed = Math.min(-ytdProfit, passiveAllowance(spec.income));
+    var allowed = Math.min(-ytdProfit, passiveAllowance(spec.income * (ix || 1)));
     return { recognized: -allowed, suspended: Math.max(0, suspendedStart) + (-ytdProfit - allowed) };
   }
 
@@ -108,12 +139,13 @@
   // passive losses. Section 469(g) frees L at the sale as an ordinary deduction, so it comes off the
   // wages first. U is stacked on what is left and taxed at ordinary rates, but never above 25%.
   // G is stacked on top of both. Returns the tax and the ordinary income the gain sat on.
-  function saleTax(spec, U, G, L, longTerm) {
+  function saleTax(spec, U, G, L, longTerm, ix) {
     var Rules = root.TaxRules;
+    ix = ix || 1;
     U = Math.max(0, U);
     G = Math.max(0, G);
     L = Math.max(0, L);
-    if (!Rules) return { tax: 0, base: spec.income };
+    if (!Rules) return { tax: 0, base: spec.income * ix };
     if (!longTerm) {
       // A sale within a year is all ordinary income.
       U += G;
@@ -122,61 +154,45 @@
     var status = spec.filingStatus;
     var income = spec.income;
     var std = status === 'single' ? 16100 : 32200;
-    var afterLoss = income - L;
-    var base = afterLoss + U;
+    var afterLoss = income - L / ix;
+    var base = afterLoss + U / ix;
     var fedLoss = Rules.ordinaryTax(status, Math.max(0, afterLoss - std)) - Rules.ordinaryTax(status, Math.max(0, income - std));
     var fedU = Rules.ordinaryTax(status, Math.max(0, base - std)) - Rules.ordinaryTax(status, Math.max(0, afterLoss - std));
-    if (longTerm) fedU = Math.min(fedU, 0.25 * U);
+    if (longTerm) fedU = Math.min(fedU, 0.25 * U / ix);
     var state = Rules.stateIncomeTax(spec.stateCode, status, Math.max(0, base), 0, spec.cityName)
       - Rules.stateIncomeTax(spec.stateCode, status, income, 0, spec.cityName);
-    var threshold = status === 'single' ? 200000 : 250000;
-    var nii = Math.max(0, U - L);
-    var niit = 0.038 * Math.min(nii, Math.max(0, base - threshold));
-    var cap = G > 0 ? Rules.taxOnGain({
-      status: status,
-      state: spec.stateCode,
-      city: spec.cityName,
-      income: Math.max(0, base),
-      taxableGain: G,
-      longTerm: true
-    }) : 0;
-    return { tax: fedLoss + fedU + state + niit + cap, base: Math.max(0, base) + G };
-  }
-
-  // Tax on a stock account's gain, stacked on `base` income.
-  function stockTax(spec, gain, base, longTerm) {
-    var Rules = root.TaxRules;
-    if (!Rules || !(gain > 0)) return 0;
-    return Rules.taxOnGain({
-      status: spec.filingStatus,
-      state: spec.stateCode,
-      city: spec.cityName,
-      income: Math.max(0, base),
-      taxableGain: gain,
-      longTerm: longTerm
-    });
+    var niit = niitOn(spec, U - L, base * ix);
+    var baseNominal = Math.max(0, base * ix);
+    var cap = gainTax(spec, G, baseNominal, true, ix);
+    return { tax: ix * (fedLoss + fedU + state) + niit + cap, base: baseNominal + G };
   }
 
   function project(raw) {
     var spec = normalize(raw);
     var price = spec.price;
     var down = spec.downPayment;
-    var loan0 = Math.max(0, price - down);
-    var closing = price * spec.closingCostRate;
-    var basis = price + closing;
-    var depreciable = basis * (1 - spec.landFraction);
+    var paid = price * (1 - spec.discount);
+    var rehab = price * spec.rehabRate;
+    var loan0 = Math.max(0, paid - down);
+    var closing = paid * spec.closingCostRate;
+    var cashIn = down + closing + rehab;
+    var basis = paid + closing + rehab;
+    // The land never depreciates. Money put into the building does.
+    var depreciable = (paid + closing) * (1 - spec.landFraction) + rehab;
     var depMonth = DEP_MONTHS > 0 ? depreciable / DEP_MONTHS : 0;
     var nHor = Math.max(0, Math.round(spec.horizonYears * 12));
     var nLoan = Math.max(0, Math.round(spec.years * 12));
     var payment = mortgagePayment(loan0, spec.annualRate, spec.years);
+    var firstPayment = payment;
     var r = spec.annualRate / 12;
     var homeMonthly = monthlyFromAnnual(spec.homeAppreciation);
     // The typical path compounds at (1+mu)e^(-sigma^2/2) - 1 (companion, eq-drag-limit).
     var stockTypical = (1 + spec.stockReturn) * Math.exp(-spec.stockVol * spec.stockVol / 2) - 1;
     var stockMonthly = monthlyFromAnnual(stockTypical - spec.investmentDrag);
-    var home = price;
+    var home = price + rehab * spec.rehabValue;
+    var loanEnd = nLoan;
     var balance = loan0;
-    var stock = down + closing;
+    var stock = cashIn;
     var stockBasis = stock;
     var side = 0;
     var sideBasis = 0;
@@ -197,7 +213,7 @@
       var g = spec.homeAppreciation;
       if (spec.taxGrowth === 'prop13') g = Math.min(spec.inflation, 0.02);
       else if (spec.taxGrowth === 'inflation') g = spec.inflation;
-      return price * Math.pow(1 + g, year) * spec.propertyTaxRate;
+      return paid * Math.pow(1 + g, year) * spec.propertyTaxRate;
     }
 
     function monthCosts(year) {
@@ -217,18 +233,19 @@
     }
 
     function mark(month) {
-      var pos = yearPosition(spec, ytdProfit(), suspendedStart);
+      var ix = Math.pow(1 + spec.inflation, Math.floor(Math.max(0, month - 1) / 12));
+      var pos = yearPosition(spec, ytdProfit(), suspendedStart, ix);
       var realized = home * (1 - spec.sellingCostRate);
       var gain = Math.max(0, realized - (basis - accumDep));
       var recapture = Math.min(accumDep, gain);
       var capGain = Math.max(0, gain - recapture);
       var heldLong = month > 12;
       var keep = spec.exit === 'keep';
-      var sale = keep ? { tax: 0, base: spec.income } : saleTax(spec, recapture, capGain, pos.suspended, heldLong);
+      var sale = keep ? { tax: 0, base: spec.income * ix } : saleTax(spec, recapture, capGain, pos.suspended, heldLong, ix);
       var tax = sale.tax;
       // The side account is sold the same year, on top of the rental gain.
-      var sideTax = keep ? 0 : stockTax(spec, side - sideBasis, sale.base, heldLong);
-      var stockOnlyTax = keep ? 0 : stockTax(spec, stock - stockBasis, spec.income, heldLong);
+      var sideTax = keep ? 0 : gainTax(spec, side - sideBasis, sale.base, heldLong, ix);
+      var stockOnlyTax = keep ? 0 : gainTax(spec, stock - stockBasis, spec.income * ix, heldLong, ix);
       var proceeds = (keep ? home : realized) - balance - tax;
       var rentalNominal = proceeds + side - sideTax;
       var stockNominal = stock - stockOnlyTax;
@@ -242,6 +259,7 @@
         side: side,
         gain: gain,
         saleTax: tax,
+        proceeds: proceeds,
         depreciation: accumDep,
         suspended: pos.suspended,
         sideTax: sideTax,
@@ -262,12 +280,22 @@
     var firstYearCash = 0;
     var firstYearTax = 0;
     var firstYearDep = 0;
+    var firstYearPrincipal = 0;
 
     for (var m = 0; m < nHor; m++) {
       if (m > 0 && m % 12 === 0) {
-        suspendedStart = yearPosition(spec, ytdProfit(), suspendedStart).suspended;
+        suspendedStart = yearPosition(spec, ytdProfit(), suspendedStart, Math.pow(1 + spec.inflation, m / 12 - 1)).suspended;
         recognizedTax = 0;
         ytd = blankYear();
+      }
+
+      // Refinance what is owed into a new loan at the new rate, over a fresh term. The costs are cash.
+      var refiCost = 0;
+      if (spec.refiYear > 0 && spec.refiRate > 0 && m === spec.refiYear * 12 && balance > 0) {
+        refiCost = balance * spec.closingCostRate;
+        r = spec.refiRate / 12;
+        payment = mortgagePayment(balance, spec.refiRate, spec.years);
+        loanEnd = m + nLoan;
       }
 
       var startBalance = balance;
@@ -275,7 +303,7 @@
 
       var interest = 0;
       var principal = 0;
-      if (startBalance > 0 && m < nLoan) {
+      if (startBalance > 0 && m < loanEnd) {
         if (r === 0) {
           principal = Math.min(payment, startBalance);
         } else {
@@ -288,6 +316,7 @@
             principal = Math.min(payment - accrued, startBalance);
           }
         }
+        principal = Math.min(startBalance, principal + spec.extraMonth);
         balance = startBalance - principal;
         if (balance < 0.005) balance = 0;
       }
@@ -296,7 +325,7 @@
       var year = Math.floor(m / 12);
       var c = monthCosts(year);
       var pmi = 0;
-      if (loan0 > 0 && startBalance > price * 0.8 + 1e-6 && m < nLoan) {
+      if (loan0 > 0 && startBalance > paid * 0.8 + 1e-6 && m < loanEnd) {
         pmi = loan0 * spec.pmiRate / 12;
         pmiMonths += 1;
         seenPmi = true;
@@ -320,12 +349,13 @@
       ytd.pmi += pmi;
       ytd.dep += dep;
 
-      var pos = yearPosition(spec, ytdProfit(), suspendedStart);
-      var taxNow = ordinaryOnExtra(spec, pos.recognized);
+      var ix = Math.pow(1 + spec.inflation, year);
+      var pos = yearPosition(spec, ytdProfit(), suspendedStart, ix);
+      var taxNow = ordinaryOnExtra(spec, pos.recognized, ix);
       var taxCash = taxNow - recognizedTax;
       recognizedTax = taxNow;
 
-      var cashFlow = c.collected - c.management - c.propertyTax - c.insurance - c.maintenance - c.hoa - pmi - interest - principal - taxCash;
+      var cashFlow = c.collected - c.management - c.propertyTax - c.insurance - c.maintenance - c.hoa - pmi - interest - principal - taxCash - refiCost;
       stock *= 1 + stockMonthly;
       side *= 1 + stockMonthly;
       if (cashFlow >= 0) {
@@ -335,6 +365,10 @@
         stock += -cashFlow;
         stockBasis += -cashFlow;
       }
+      // Hours spent on the house are not free. The stock investor works them for pay and invests it.
+      var labor = spec.hoursMonth * spec.hourValue * ix;
+      stock += labor;
+      stockBasis += labor;
 
       var point = mark(m + 1);
       point.rent = c.rent;
@@ -352,12 +386,15 @@
       point.depMonth = dep;
       point.incomeTax = taxCash;
       point.cashFlow = cashFlow;
+      point.labor = labor;
+      point.refiCost = refiCost;
       points.push(point);
       if (!first) first = point;
       if (m < 12) {
         firstYearCash += cashFlow;
         firstYearTax += taxCash;
         firstYearDep += dep;
+        firstYearPrincipal += principal;
       }
     }
 
@@ -376,8 +413,11 @@
       points: points,
       first: first,
       loan: loan0,
-      payment: payment,
+      payment: firstPayment,
       closing: closing,
+      paid: paid,
+      rehab: rehab,
+      cashIn: cashIn,
       basis: basis,
       depreciable: depreciable,
       stockTypical: stockTypical,
@@ -388,11 +428,77 @@
         firstYearCash: firstYearCash,
         firstYearTax: firstYearTax,
         firstYearDep: firstYearDep,
+        firstYearPrincipal: firstYearPrincipal,
         allowance: passiveAllowance(spec.income),
         crossoverMonth: cross,
         endsAhead: last.rentalReal > last.stockReal
       }
     };
+  }
+
+  // The numbers landlords quote, before income tax, from the first month at full rent.
+  function metrics(result) {
+    var spec = result.input;
+    var f = result.first;
+    if (!f) return null;
+    var operating = f.propertyTax + f.insurance + f.maintenance + f.hoa;
+    var noi = f.collected - f.management - operating;
+    var debt = result.payment + f.pmi;
+    var kept = (1 - spec.vacancyRate) * (1 - spec.managementRate);
+    var cost = result.paid + result.rehab;
+    return {
+      noiYear: noi * 12,
+      capRate: cost > 0 ? noi * 12 / cost : 0,
+      cashOnCash: result.cashIn > 0 ? (noi - debt) * 12 / result.cashIn : null,
+      breakEvenRent: kept > 0 ? (operating + debt) / kept : null,
+      coverage: debt > 0 ? noi / debt : null
+    };
+  }
+
+  // Yearly rate that sets a list of monthly flows to zero.
+  function yearlyReturn(flows) {
+    var lo = -0.08;
+    var hi = 0.08;
+    for (var j = 0; j < 60; j++) {
+      var mid = (lo + hi) / 2;
+      var v = 0;
+      for (var k = flows.length - 1; k >= 0; k--) v = v / (1 + mid) + flows[k];
+      if (v > 0) lo = mid;
+      else hi = mid;
+    }
+    return Math.pow(1 + lo, 12) - 1;
+  }
+
+  // What the property alone earned on the cash put into it, after tax, and what stocks earned on the same cash.
+  function returns(result) {
+    var pts = result.points;
+    var n = pts.length - 1;
+    var home = [-result.cashIn];
+    var stock = [-result.cashIn];
+    for (var k = 1; k <= n; k++) {
+      home.push(pts[k].cashFlow - pts[k].labor);
+      stock.push(Math.min(0, pts[k].cashFlow) - pts[k].labor);
+    }
+    home[n] += pts[n].proceeds;
+    stock[n] += pts[n].stockNominal;
+    return { home: yearlyReturn(home), stock: yearlyReturn(stock) };
+  }
+
+  // The loan rate at which borrowing stops adding to the return: above it, paying cash earns more.
+  function breakEvenRate(input) {
+    var spec = normalize(input);
+    var paid = spec.price * (1 - spec.discount);
+    if (!(paid > 0) || spec.downPayment >= paid) return null;
+    var cash = returns(project(Object.assign({}, spec, { downPayment: paid }))).home;
+    var lo = 0;
+    var hi = 0.2;
+    for (var j = 0; j < 16; j++) {
+      var mid = (lo + hi) / 2;
+      var got = returns(project(Object.assign({}, spec, { annualRate: mid, refiYear: 0 }))).home;
+      if (got > cash) lo = mid;
+      else hi = mid;
+    }
+    return { rate: lo, cashReturn: cash };
   }
 
   function marketRent(yieldRate, anchor, price) {
@@ -409,36 +515,12 @@
   function atPrice(input, price) {
     var spec = normalize(input);
     var next = price > 0 ? price : 0;
-    return normalize({
-      exit: spec.exit,
+    return normalize(Object.assign({}, spec, {
       price: next,
       downPayment: spec.price > 0 ? spec.downPayment * next / spec.price : spec.downPayment,
-      annualRate: spec.annualRate,
-      years: spec.years,
-      horizonYears: spec.horizonYears,
-      propertyTaxRate: spec.propertyTaxRate,
-      taxGrowth: spec.taxGrowth,
       insuranceYear: spec.price > 0 ? spec.insuranceYear * next / spec.price : spec.insuranceYear,
-      maintenanceRate: spec.maintenanceRate,
-      hoaMonth: spec.hoaMonth,
-      pmiRate: spec.pmiRate,
-      closingCostRate: spec.closingCostRate,
-      sellingCostRate: spec.sellingCostRate,
-      homeAppreciation: spec.homeAppreciation,
-      stockReturn: spec.stockReturn,
-      stockVol: spec.stockVol,
-      rentGrowth: spec.rentGrowth,
-      investmentDrag: spec.investmentDrag,
-      inflation: spec.inflation,
-      rentMonth: scaledRent(spec.rentMonth, spec.price, next),
-      vacancyRate: spec.vacancyRate,
-      managementRate: spec.managementRate,
-      landFraction: spec.landFraction,
-      filingStatus: spec.filingStatus,
-      income: spec.income,
-      stateCode: spec.stateCode,
-      cityName: spec.cityName
-    });
+      rentMonth: scaledRent(spec.rentMonth, spec.price, next)
+    }));
   }
 
   root.RentalModel = {
@@ -450,6 +532,13 @@
     RENT_ELASTICITY: RENT_ELASTICITY,
     mortgagePayment: mortgagePayment,
     passiveAllowance: passiveAllowance,
-    saleTax: saleTax
+    saleTax: saleTax,
+    gainTax: gainTax,
+    yearPosition: yearPosition,
+    ordinaryOnExtra: ordinaryOnExtra,
+    monthlyFromAnnual: monthlyFromAnnual,
+    metrics: metrics,
+    returns: returns,
+    breakEvenRate: breakEvenRate
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

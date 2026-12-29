@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="Where a rental property beats putting the same cash in the stock market.">
+<meta name="description" content="Put your extra income in stocks, or buy rentals and borrow against them to buy more. Which leaves you with more?">
 <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e0c" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <title>Rent it out?</title>
-<link rel="stylesheet" href="css/styles.css?v=38">
+<link rel="stylesheet" href="css/styles.css?v=39">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -17,24 +17,58 @@
 <body>
 <header class="wrap">
   <nav class="pages" aria-label="Which comparison">
-    <a href="index.html?v=15">Live in it</a>
-    <a href="rental.html?v=15" aria-current="page">Rent it out</a>
-    <a href="retirement.html?v=15">Retire</a>
+    <a href="index.html?v=16">Live in it</a>
+    <a href="rental.html?v=16" aria-current="page">Rent it out</a>
+    <a href="retirement.html?v=16">Retire</a>
   </nav>
   <p class="eyebrow">Rental property</p>
   <h1>Rent it out?</h1>
-  <p class="lede">Compare a rental property with putting the same cash in stocks.</p>
+  <p class="lede">The same savings, two ways: all in stocks, or into rentals, borrowing against them to buy more.</p>
 </header>
 
 <main class="wrap stack">
   <div class="stick-scope">
-  <section class="stage card" aria-label="Where the rental and stocks tie, by price and year">
-    <p class="plot-name">Rental vs stocks net worth</p>
-    <div id="crossoverChart" class="crossover" role="img" aria-label="Crossover map of a rental versus stocks by purchase price and year"></div>
+  <section class="stage card" aria-label="Net worth with rentals and with stocks, year by year">
+    <p class="plot-name">Net worth, today's dollars</p>
+    <div class="race-box">
+      <canvas id="raceChart" role="img" aria-label="Net worth over time with rentals and with stocks. The table below has the numbers."></canvas>
+    </div>
   </section>
 
   <section class="card" aria-label="What you can move">
+    <div class="surplus" id="stat-ahead" aria-live="polite"></div>
+    <p class="fine" id="stat-line"></p>
+    <p class="fine" id="stat-warn" hidden></p>
+
+    <div class="segment" role="group" aria-label="What kind of landlord">
+      <button type="button" id="mode-passive" aria-pressed="true">Passive</button>
+      <button type="button" id="mode-operator" aria-pressed="false">Operator</button>
+    </div>
+    <p class="fine" id="mode-hint"></p>
+
     <div class="sliders">
+      <div class="slider">
+        <div class="slider-row">
+          <label for="save-out">Extra income to invest, a month</label>
+          <span class="knob-read">
+            <input class="knob-num" id="save-out" data-for="save" data-kind="usd" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Extra income to invest each month in dollars" value="$3,000">
+          </span>
+        </div>
+        <div class="vrange">
+          <input id="save" type="range" min="0" max="20000" step="250" value="3000">
+        </div>
+      </div>
+      <div class="slider">
+        <div class="slider-row">
+          <label for="max-homes-out">Most homes you would own</label>
+          <span class="knob-read">
+            <input class="knob-num" id="max-homes-out" data-for="max-homes" data-kind="usd" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Most homes you would own" value="20">
+          </span>
+        </div>
+        <div class="vrange">
+          <input id="max-homes" type="range" min="1" max="50" step="1" value="20">
+        </div>
+      </div>
       <div class="slider">
         <div class="slider-row">
           <label>Rent</label>
@@ -83,14 +117,162 @@
         </div>
       </div>
     </div>
-    <p class="fine">Stocks start with the cash the rental requires. Cash the rental pays out is invested beside it. Everything else stays put.</p>
-    <p class="fine" id="stat-note" hidden></p>
+    <p class="fine">Both sides start with the same cash and add the same savings. Money waiting for the next down payment sits in the same stocks.</p>
     <div class="actions">
       <button type="button" class="textbtn" id="copy-link">Copy link</button>
       <a class="textbtn" id="redfin-link" target="_blank" rel="noopener" href="https://www.redfin.com/state/California/filter/min-price=450k,max-price=550k">See these homes on Redfin</a>
     </div>
 
     <div class="fields">
+      <div class="field">
+        <label for="plan">Buying plan</label>
+        <select id="plan" class="bare">
+          <option value="equity" selected>Borrow on equity to buy more</option>
+          <option value="save">Save up to buy more</option>
+          <option value="one">Buy one and stop</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="start-cash">Cash to start</label>
+        <div class="control">
+          <span class="unit prefix">$</span>
+          <input id="start-cash" inputmode="decimal" autocomplete="off" value="150,000">
+        </div>
+      </div>
+      <details class="span-2 fold" id="operator-fold" hidden>
+        <summary>What the operator does</summary>
+        <div class="fields">
+          <div class="field">
+            <label for="op-discount">Buys under market value by</label>
+            <div class="control">
+              <input id="op-discount" type="number" min="0" max="50" step="1" value="15" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="op-rent">Rent above typical by</label>
+            <div class="control">
+              <input id="op-rent" type="number" min="0" max="100" step="1" value="10" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="op-rehab">Renovation, share of value</label>
+            <div class="control">
+              <input id="op-rehab" type="number" min="0" max="60" step="1" value="5" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="op-value">Value added per $1 spent</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="op-value" type="number" min="0" max="4" step="0.1" value="1" inputmode="decimal">
+              <span class="unit"></span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="op-hours">Your hours, per home</label>
+            <div class="control">
+              <input id="op-hours" type="number" min="0" max="60" step="0.5" value="3" inputmode="decimal">
+              <span class="unit">/mo</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="op-wage">What an hour is worth, after tax</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="op-wage" type="number" min="0" max="500" step="1" value="35" inputmode="decimal">
+              <span class="unit">/hr</span>
+            </div>
+          </div>
+          <p class="hint span-2" id="operator-hint"></p>
+        </div>
+      </details>
+      <details class="span-2 fold">
+        <summary>Growing the portfolio</summary>
+        <div class="fields">
+          <div class="field">
+            <label for="metros">Where the homes are</label>
+            <select id="metros" class="bare">
+              <option value="1" selected>All in one metro</option>
+              <option value="5">Spread over five metros</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="equity-ltv">Borrow up to, share of value</label>
+            <div class="control">
+              <input id="equity-ltv" type="number" min="0" max="80" step="1" value="75" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="reserve">Cash kept back</label>
+            <div class="control">
+              <input id="reserve" type="number" min="0" max="24" step="1" value="6" inputmode="decimal">
+              <span class="unit">mo of bills</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="lender-room">Rental losses lenders allow, share of income</label>
+            <div class="control">
+              <input id="lender-room" type="number" min="0" max="60" step="1" value="15" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="late-rate">Extra rate past ten homes</label>
+            <div class="control">
+              <input id="late-rate" type="number" min="0" max="5" step="0.1" value="0.5" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="scale-mgmt">Management fee saved at 20 homes</label>
+            <div class="control">
+              <input id="scale-mgmt" type="number" min="0" max="10" step="0.5" value="2" inputmode="decimal">
+              <span class="unit">pts</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="scale-repairs">Repairs saved at 20 homes</label>
+            <div class="control">
+              <input id="scale-repairs" type="number" min="0" max="50" step="1" value="10" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="margin-rate">Broker margin rate</label>
+            <div class="control">
+              <input id="margin-rate" type="number" min="0" max="20" step="0.1" value="5.3" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="refi-year">Refinance everything in year</label>
+            <div class="control">
+              <input id="refi-year" type="number" min="0" max="40" step="1" value="0" inputmode="decimal">
+              <span class="unit">0 = never</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="refi-rate">Rate you refinance to</label>
+            <div class="control">
+              <input id="refi-rate" type="number" min="0" max="15" step="0.1" value="5.5" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="extra">Extra principal, one-home figures only</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="extra" type="number" min="0" max="20000" step="50" value="0" inputmode="decimal">
+              <span class="unit">/mo</span>
+            </div>
+          </div>
+          <p class="hint span-2">A cash-out loan pays off the old one, costs what a purchase loan costs to close, and needs a year since the last loan. Up to two homes a year. Lenders count 75% of the rent, and the losses that leaves have to fit the share of income above. Past ten homes the rent has to cover its own bill. You also never buy a home your savings could not carry. The scale savings, the ten-home premium, and the income share are assumptions.</p>
+        </div>
+      </details>
       <div class="field">
         <label for="income">Income</label>
         <div class="control">
@@ -300,8 +482,60 @@
   </section>
   </div>
 
+  <section class="card" aria-labelledby="ways-heading">
+    <h2 id="ways-heading">Five ways to use the same money</h2>
+    <p class="section-lead" id="ways-lead"></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">After all years</th><th scope="col">Bad</th><th scope="col">Typical</th><th scope="col">Good</th><th scope="col">Beats stocks</th></tr></thead>
+        <tbody id="ways-body"></tbody>
+        <caption>Net worth in today's dollars, after tax. Bad is the worst 1 in 10 markets, good the best 1 in 10.</caption>
+      </table>
+    </div>
+    <p class="hint" id="ways-debt"></p>
+  </section>
+
+  <section class="card" aria-labelledby="grow-heading">
+    <h2 id="grow-heading">How it builds</h2>
+    <p class="section-lead">The typical market, year by year. Each column is its own middle value, so they do not add up exactly.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Year</th><th scope="col">Homes</th><th scope="col">Worth</th><th scope="col">Owed</th><th scope="col">Net worth</th><th scope="col">Stocks</th><th scope="col">Beats stocks</th></tr></thead>
+        <tbody id="year-body"></tbody>
+      </table>
+    </div>
+    <p class="hint" id="lever-note"></p>
+  </section>
+
+  <section class="card" aria-labelledby="scale-heading">
+    <h2 id="scale-heading">What scale does</h2>
+    <p class="section-lead">The same savings, stopping at a different number of homes. Bars run from the bad 1 in 10 to the good 1 in 10; the dot is typical.</p>
+    <div class="chart-box tall">
+      <canvas id="scaleChart" role="img" aria-label="Range of net worth by most homes owned, with stocks alongside"></canvas>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Most homes</th><th scope="col">Typical lead</th><th scope="col">Beats stocks</th><th scope="col">Forced to sell</th></tr></thead>
+        <tbody id="scale-body"></tbody>
+      </table>
+    </div>
+    <p class="hint">Vacancies, repairs, and one bad house average out across homes. A fall in the whole metro, or the whole country, does not. The debt ratio does not rise with the count either: it rises when you borrow against equity.</p>
+  </section>
+
+  <section class="card" aria-labelledby="edge-heading">
+    <h2 id="edge-heading">Why anyone does this</h2>
+    <p class="section-lead">Start from a passive owner paying full price, then change one thing at a time.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Change</th><th scope="col">Typical lead</th><th scope="col">Beats stocks</th></tr></thead>
+        <tbody id="edge-body"></tbody>
+      </table>
+    </div>
+    <p class="hint" id="rate-note"></p>
+  </section>
+
   <section class="card" aria-labelledby="pay-heading">
-    <h2 id="pay-heading">This month</h2>
+    <h2 id="pay-heading">One home, this month</h2>
     <p class="big" id="res-total">—</p>
     <p class="sub" id="res-sub">Cash flow after the mortgage and expenses.</p>
     <div class="breakdown" id="breakdown"></div>
@@ -309,6 +543,18 @@
       <canvas id="pieChart"></canvas>
     </div>
     <div class="meta">
+      <div>
+        <div class="k">Cap rate</div>
+        <div class="v" id="res-cap">—</div>
+      </div>
+      <div>
+        <div class="k">Cash-on-cash return</div>
+        <div class="v" id="res-coc">—</div>
+      </div>
+      <div>
+        <div class="k">Rent to break even</div>
+        <div class="v" id="res-even">—</div>
+      </div>
       <div>
         <div class="k">Loan amount</div>
         <div class="v" id="res-loan">—</div>
@@ -326,21 +572,27 @@
         <div class="v" id="res-pmi">—</div>
       </div>
     </div>
+    <p class="hint" id="metric-note"></p>
     <p class="hint" id="res-note"></p>
   </section>
 
   <section class="card" aria-labelledby="path-heading">
-    <h2 id="path-heading">This property</h2>
-    <p class="section-lead">Who is ahead if you sold, in today's dollars.</p>
-    <div class="chart-box tall">
-      <canvas id="wealthChart" aria-label="Rental versus stocks in today's dollars"></canvas>
-    </div>
-    <p class="hint">The lines are one typical path, not a range. At 20% down the rental is five dollars of one building for every dollar of equity, so a 10% fall in price takes half of it, and a vacancy or a big repair lands on you alone. The stocks spread that risk over the whole market.</p>
+    <h2 id="path-heading">One home, by price and year</h2>
+    <p class="section-lead">Where a single rental beats the same cash in stocks, on one typical path. Green is the rental ahead.</p>
+    <div id="crossoverChart" class="crossover" role="img" aria-label="Crossover map of a rental versus stocks by purchase price and year"></div>
+    <p class="fine" id="stat-note" hidden></p>
   </section>
 
   <section class="card" aria-labelledby="math-heading">
     <details class="sheet" id="formulas">
       <summary id="math-heading">How the comparison works</summary>
+      <h3>The race</h3>
+      <p>Both people start with the same cash and add the same savings every month, rising with inflation. One buys stocks. The other holds stocks until there is enough for a down payment, closing, any renovation, and the cash kept back, then buys. Rent, bills, repairs, and tax run through the same account. If it runs dry, a home is sold, the one with the most equity first. With <em>Borrow on equity</em>, homes are refinanced up to the share of value you set when that is enough to buy the next one.</p>
+      <p>300 simulated markets, the same ones for every plan. The part of home prices every metro shares moved 7.2% a year and a metro's own part 4.6% (Case-Shiller, 19 metros, 1991 to 2026); the shared part had a 0.38 correlation with stocks. A year-to-year carryover of 0.35 makes the ten-year swing match. A single house adds 10% of luck at resale however long it is held, the pattern Giacoletti found (Review of Financial Studies, 2021). Tenants leave one year in three, and one year in ten brings a big repair; both average to your vacancy and maintenance rates. Rents drift 1.5% a year around their trend. Those last three are assumptions.</p>
+      <p>Stocks with borrowed money start at two dollars of stock for each dollar of your own, the most a broker may lend at purchase, and borrow again each January as they grow. When your share falls under 30% the broker sells. The 5.3% margin rate is Interactive Brokers' in December 2026; Schwab and Fidelity were near 10.6%. Tax on those forced sales is left out, which flatters it.</p>
+      <p>An operator's hours are counted as pay. The stock investor works them, is paid, and invests it.</p>
+
+      <h3>One home</h3>
       <p class="section-lead">Once a month. The mortgage rate is divided by 12. Appreciation, rent growth, and the stock return are effective annual rates. Figures on the chart are after inflation.</p>
       <p>\(\mu\) is the expected stock return, \(\sigma\) its volatility, and \(d\) the drag. Wealth multiplies, so a typical path compounds below \(\mu\), and the chart follows that path. Home appreciation is already a compound rate, from FHFA's index.</p>
       <div class="math">\[ s = (1+\mu)\,e^{-\sigma^2/2} - 1,\qquad r_s = (1+s-d)^{1/12}-1 \]</div>
@@ -356,7 +608,7 @@
       <div class="math">\[
         \mathrm{CF} = \text{collected} - \text{operating costs} - M - \text{income tax}
       \]</div>
-      <p>Income tax is federal, state, and the 3.8% net investment income tax on profit. A loss offsets wages only up to the $25,000 allowance, which phases out from $100,000 to $150,000 of income. The rest waits until you sell. There is no primary-residence exclusion.</p>
+      <p>Income tax is federal, state, and the 3.8% net investment income tax on profit. A loss offsets wages only up to the $25,000 allowance, which phases out from $100,000 to $150,000 of income. The rest waits until you sell. Your income and the brackets rise with inflation. The allowance and the 3.8% tax's threshold are fixed dollars in the law, so they do not. There is no primary-residence exclusion.</p>
 
       <h3>The two accounts</h3>
       <p>\(S\) starts as the down payment plus closing costs. Negative cash flow is added to \(S\). Positive cash flow is added to \(T\), invested beside the house. Both earn \(r_s\). What went into each is its cost basis.</p>
@@ -380,12 +632,13 @@
 
       <h3>Left out on purpose</h3>
       <ul class="left-out">
-        <li>1031 exchanges, cost segregation, and bonus depreciation.</li>
+        <li>Cost segregation, and bonus depreciation.</li>
         <li>The mid-month depreciation convention, and improvements beyond the maintenance rate.</li>
         <li>Real estate professional status, and the qualified business income deduction.</li>
-        <li>Refinancing, extra principal, and adjustable rates.</li>
+        <li>Adjustable rates, prepayment penalties, and lenders calling a loan. Extra principal counts in the one-home figures, not the race.</li>
+        <li>Deducting the cost of a refinance, and trading up with the 1031 exchange.</li>
         <li>Rent control.</li>
-        <li>The spread of outcomes. Each line is one typical path, and one building's spread is wider than an index's.</li>
+        <li>Interest rates that move, and good deals getting harder to find as you grow.</li>
       </ul>
     </details>
   </section>
@@ -400,9 +653,10 @@
 <script src="js/taxes.js?v=13"></script>
 <script src="js/markets.js?v=17"></script>
 <script src="js/redfin.js?v=1"></script>
-<script src="js/rental-model.js?v=16"></script>
+<script src="js/rental-model.js?v=17"></script>
+<script src="js/rental-race.js?v=1"></script>
 <script src="js/knobs.js?v=2"></script>
-<script src="js/rental-page.js?v=47"></script>
+<script src="js/rental-page.js?v=48"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (!window.renderMathInElement) return;

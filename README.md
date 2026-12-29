@@ -4,6 +4,8 @@ A fixed-rate home loan payment and a month-by-month rent-versus-buy comparison, 
 
 The Retire tab carries a balance from a chosen age to a chosen end. Each year is a real S&P 500 year, redrawn in stretches, and the lines are the balances 9 in 10 and 3 in 4 of those markets beat. The median is left out: spending it supports runs out in half of markets. The top card holds that spending fixed and says how much to save this year to last in 9 of 10 markets (or 3 of 4, or half), then shows each later year's amount, rechecked from the balance you would have, if markets are typical (bars) or below average (dashed). The balance chart sits in a drop-down below it. The spending knob is what you keep after federal and California tax. The headline number is the spend that lasted in 9 out of 10 of those markets. The math is in `js/retirement-model.js`.
 
+The Rent it out tab races two people with the same starting cash and the same monthly savings. One buys stocks. The other buys rentals and can borrow against the equity in them to buy more. It runs 300 simulated markets and says how often the rentals win, how the homes, debt, and leverage build, what more homes does to the range, and what each landlord advantage is worth. Passive is full price, typical rent, and a paid manager; Operator buys under market, renovates, and self-manages, with the hours counted as pay. Stocks on a broker's loan, with margin calls, run alongside. One home's cash flow, cap rate, and price map are below. The race is in `js/rental-race.js` and the single home in `js/rental-model.js`.
+
 Live site: [https://rhianc.github.io/finance-calculator/](https://rhianc.github.io/finance-calculator/)
 
 Open `index.html` in a browser, or serve the folder so the stylesheet and scripts load:
