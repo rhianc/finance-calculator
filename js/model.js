@@ -75,6 +75,21 @@
       investmentDrag: clamp(finite(src.investmentDrag, 0), 0, 0.2),
       inflation: clamp(finite(src.inflation, 0), 0, 0.2),
       rentMonth: Math.max(0, finite(src.rentMonth, 0)),
+      // Money outside retirement accounts. What the purchase does not use stays invested, on both sides.
+      savings: Math.max(0, finite(src.savings, 0)),
+      // 'auto' refinances when rates fall far enough. rateShift, if set, moves rates once, in rateYear.
+      refi: src.refi === 'auto' ? 'auto' : '',
+      rateShift: clamp(finite(src.rateShift, 0), -0.2, 0.2),
+      rateYear: clamp(Math.round(finite(src.rateYear, 3)), 2, 50),
+      // Things that go wrong: a bill in today's dollars, insurance that doubles, and a renter who saves less
+      // than the whole difference. A year of 0 means never.
+      billAmount: Math.max(0, finite(src.billAmount, 0)),
+      billYear: clamp(Math.round(finite(src.billYear, 0)), 0, 50),
+      insuranceDoubles: clamp(Math.round(finite(src.insuranceDoubles, 0)), 0, 50),
+      renterSaves: clamp(finite(src.renterSaves, 1), 0, 1),
+      // What the household puts toward housing and saving each month, by month, if more than either side costs.
+      // Without it, a buyer with a bigger payment is also a buyer who puts in more money.
+      budget: src.budget && src.budget.length ? src.budget : null,
       filingStatus: status,
       federalRate: clamp(finite(src.federalRate, 0), 0, 0.5),
       stateRate: clamp(finite(src.stateRate, 0), 0, 0.2),
@@ -124,17 +139,21 @@
     var growth = Math.pow(1 + spec.inflation, year);
     return {
       propertyTax: annualPropertyTax(spec, year) / 12,
-      insurance: spec.insuranceYear * growth * Math.pow(1 + spec.insuranceGrowth, year) / 12,
+      insurance: (spec.insuranceDoubles && year + 1 >= spec.insuranceDoubles ? 2 : 1) * spec.insuranceYear * growth * Math.pow(1 + spec.insuranceGrowth, year) / 12,
       maintenance: spec.price * spec.maintenanceRate * growth / 12,
       hoa: spec.hoaMonth * growth,
       rent: spec.rentMonth * Math.pow(1 + spec.rentGrowth, year)
     };
   }
 
-  function beginTaxYear(input, salt, std) {
-    var other = Math.min(input.otherSalt, salt) + input.otherItemized;
+  // Wages and the brackets both rise with inflation: `ix` is how far prices have come since the first year. The
+  // SALT and mortgage caps are fixed dollars in the law, so they do not.
+  function beginTaxYear(input, salt, std, ix) {
+    var salted = input.otherSalt * ix;
+    var other = Math.min(salted, salt) + input.otherItemized * ix;
     var tax = {
-      std: std,
+      ix: ix,
+      std: std * ix,
       federalRate: input.federalRate,
       stateRate: input.stateRate,
       other: other,
@@ -143,8 +162,8 @@
       ytdInterest: 0,
       ytdStateProp: 0,
       otherItemized: input.otherItemized,
-      saltRoom: Math.max(0, salt - input.otherSalt),
-      prevBenefit: Math.max(0, other - std) * input.federalRate,
+      saltRoom: Math.max(0, salt - salted),
+      prevBenefit: Math.max(0, other - std * ix) * input.federalRate,
       prevStateBenefit: 0,
       income: input.income,
       filingStatus: input.filingStatus,
@@ -152,7 +171,7 @@
       cityName: input.cityName
     };
     if (input.income != null) {
-      var taxableRent = Math.max(0, input.income - Math.max(std, other));
+      var taxableRent = Math.max(0, input.income - Math.max(tax.std, other) / ix);
       tax.rentFederal = TaxRules.ordinaryTax(input.filingStatus, taxableRent);
       // The renter's state return: other itemized deductions, or the state standard deduction.
       tax.stateBase = TaxRules.stateIncomeTax(input.stateCode, input.filingStatus, input.income, input.otherItemized, input.cityName, 0);
@@ -178,8 +197,8 @@
       tax.prevBenefit = ownerBenefit;
     } else {
       var itemized = tax.other + tax.ytdHousing;
-      var taxableOwn = Math.max(0, tax.income - Math.max(tax.std, itemized));
-      var benefit = tax.rentFederal - TaxRules.ordinaryTax(tax.filingStatus, taxableOwn);
+      var taxableOwn = Math.max(0, tax.income - Math.max(tax.std, itemized) / tax.ix);
+      var benefit = tax.ix * (tax.rentFederal - TaxRules.ordinaryTax(tax.filingStatus, taxableOwn));
       fedIncrement = benefit - tax.prevBenefit;
       tax.prevBenefit = benefit;
     }
@@ -191,9 +210,9 @@
       // returns have no SALT cap). Itemizing replaces the state standard deduction.
       tax.ytdInterest += stateInterest;
       tax.ytdStateProp += Math.max(0, propertyTaxMonth);
-      var home = tax.ytdInterest + tax.ytdStateProp;
-      var stateBenefit = tax.stateBase - TaxRules.stateIncomeTax(tax.stateCode, tax.filingStatus, tax.income,
-        tax.otherItemized + home, tax.cityName, home);
+      var home = (tax.ytdInterest + tax.ytdStateProp) / tax.ix;
+      var stateBenefit = tax.ix * (tax.stateBase - TaxRules.stateIncomeTax(tax.stateCode, tax.filingStatus, tax.income,
+        tax.otherItemized + home, tax.cityName, home));
       stateSavings = stateBenefit - tax.prevStateBenefit;
       tax.prevStateBenefit = stateBenefit;
     }
@@ -204,6 +223,19 @@
       ytdHousing: tax.ytdHousing,
       ownerItemized: tax.other + tax.ytdHousing
     };
+  }
+
+  // The loan as it will be paid, per dollar borrowed: the average over many rate paths, or `rates` themselves
+  // when one market is being simulated. Null when it is never refinanced.
+  function refinanced(input, loan0, months, path) {
+    if (input.refi !== 'auto' || !root.Rates || !(loan0 > 0) || !(input.price > 0) || !(months > 0)) return null;
+    if (path && path.rates) {
+      var worth = [input.price / loan0];
+      for (var y = 0; y < path.home.length; y++) worth.push(worth[y] * path.home[y]);
+      return root.Rates.loan(path.rates, { years: input.years, months: months, cost: input.closingCostRate, cover: function (at) { return worth[at]; } });
+    }
+    return root.Rates.average({ rate: input.annualRate, years: input.years, months: months, cost: input.closingCostRate,
+      ltv: loan0 / input.price, growth: input.homeAppreciation, shift: input.rateShift, year: input.rateYear });
   }
 
   // `raw.path` replaces the steady growth rates with one simulated market: growth factors for each year
@@ -234,25 +266,20 @@
     var home = price;
     var balance = loan0;
     // Each side's stock account and what went into it. Cashing out taxes the gain above that basis.
-    var taxPort = 0;
-    var taxBasis = 0;
-    var rentPort = input.downPayment + closing;
+    var spare = Math.max(0, input.savings - input.downPayment - closing);
+    var taxPort = spare;
+    var taxBasis = spare;
+    var rentPort = input.downPayment + closing + spare;
     var rentBasis = rentPort;
 
     // Tax on a gain stacked on top of `extra` other gain the same year. Long-term means held over a year.
-    function gainTax(gain, extra, heldLong) {
+    function gainTax(gain, extra, heldLong, ix) {
       if (!(gain > 0)) return 0;
       if (input.income == null) {
         return gain * ((heldLong ? input.ltcgRate : input.federalRate) + input.stateRate);
       }
-      return TaxRules.taxOnGain({
-        income: input.income + Math.max(0, extra),
-        status: input.filingStatus,
-        state: input.stateCode,
-        city: input.cityName,
-        taxableGain: gain,
-        longTerm: heldLong
-      });
+      return TaxRules.laterGainTax({ income: input.income, status: input.filingStatus, state: input.stateCode,
+        city: input.cityName, longTerm: heldLong }, extra, gain, ix);
     }
 
     function mark(month) {
@@ -270,13 +297,14 @@
       var gain = Math.max(0, realized - basis);
       var heldLong = month > 12;
       var excluded = month >= 24 ? exclusion : 0;
+      var ix = Math.pow(1 + input.inflation, Math.floor(Math.max(0, month - 1) / 12));
       var taxable = Math.max(0, gain - excluded);
-      var gainsTax = gainTax(taxable, 0, heldLong);
+      var gainsTax = gainTax(taxable, 0, heldLong, ix);
       // The owner's account is sold the same year as the house, so its gain stacks on the house gain.
       var ownerStockGain = Math.max(0, taxPort - taxBasis);
-      var ownerStockTax = gainTax(ownerStockGain, taxable, heldLong);
+      var ownerStockTax = gainTax(ownerStockGain, taxable, heldLong, ix);
       var renterStockGain = Math.max(0, rentPort - rentBasis);
-      var renterStockTax = gainTax(renterStockGain, 0, heldLong);
+      var renterStockTax = gainTax(renterStockGain, 0, heldLong, ix);
       var nominalHouse = realized - balance - gainsTax + taxPort - ownerStockTax;
       var nominalRent = rentPort - renterStockTax;
       var discount = Math.pow(1 + input.inflation, month / 12);
@@ -297,6 +325,8 @@
       };
     }
 
+    var plan = refinanced(input, loan0, nHor, path);
+    var outlays = new Float64Array(nHor);
     var points = [mark(0)];
     var totalInterest = 0;
     var pmiMonths = 0;
@@ -309,8 +339,9 @@
 
     for (var m = 0; m < nHor; m++) {
       if (m % 12 === 0) {
-        var saltYear = input.income == null ? salt : TaxRules.saltCapForYear(m / 12, input.income);
-        tax = beginTaxYear(input, saltYear, std);
+        var ix = input.income == null ? 1 : Math.pow(1 + input.inflation, m / 12);
+        var saltYear = input.income == null ? salt : TaxRules.saltCapForYear(m / 12, input.income * ix);
+        tax = beginTaxYear(input, saltYear, std, ix);
       }
 
       var startBalance = balance;
@@ -328,7 +359,13 @@
 
       var interest = 0;
       var principal = 0;
-      if (startBalance > 0 && m < nLoan) {
+      var refiCost = 0;
+      if (plan) {
+        interest = loan0 * plan.interest[m];
+        principal = loan0 * plan.principal[m];
+        refiCost = loan0 * plan.cost[m];
+        balance = loan0 * plan.start[m + 1];
+      } else if (startBalance > 0 && m < nLoan) {
         if (r === 0) {
           principal = Math.min(payment, startBalance);
         } else {
@@ -366,14 +403,16 @@
       var taxBits = addHousing(tax, dedInterest, costs.propertyTax, stateInterest);
       var stateSavings = taxBits.stateSavings;
       var savings = taxBits.fedIncrement + stateSavings;
-      var ownerOutlay = interest + principal + costs.propertyTax + costs.insurance + costs.maintenance + costs.hoa + pmi;
+      var bill = input.billYear && m === (input.billYear - 1) * 12 ? input.billAmount * Math.pow(1 + input.inflation, yearAt) : 0;
+      var ownerOutlay = interest + principal + costs.propertyTax + costs.insurance + costs.maintenance + costs.hoa + pmi + refiCost + bill;
 
       // Whoever pays less for housing that month invests the difference. Tax savings are invested
       // on the buy side and are not also removed from the renter's deposit, or the deduction
       // would be counted twice.
-      var gap = ownerOutlay - costs.rent;
-      var renterDeposit = Math.max(0, gap);
-      var ownerDeposit = savings + Math.max(0, -gap);
+      outlays[m] = ownerOutlay;
+      var purse = Math.max(ownerOutlay, costs.rent, input.budget && m < input.budget.length ? input.budget[m] : 0);
+      var renterDeposit = (purse - costs.rent) * input.renterSaves;
+      var ownerDeposit = savings + purse - ownerOutlay;
       taxPort = taxPort * (1 + stockMonthly) + ownerDeposit;
       taxBasis = Math.max(0, taxBasis + ownerDeposit);
       rentPort = rentPort * (1 + stockMonthly) + renterDeposit;
@@ -449,6 +488,8 @@
       first: first,
       stockTypical: stockTypical,
       stockAnnual: stockAnnual,
+      outlays: outlays,
+      refi: plan && plan.share != null ? { share: plan.share, year: plan.typical } : null,
       userCost: {
         u: userCost,
         parts: userParts,

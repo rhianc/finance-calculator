@@ -34,6 +34,7 @@
   var RENT_COUNTED = 0.75; // Lenders count three quarters of the rent.
   var CONVENTIONAL = 10;   // Fannie Mae's most financed properties for one investor.
   var BUYS_PER_YEAR = 2;
+  var REFI_LTV = 0.75;     // The most a lender refinances on a rental.
 
   function rng(seed) {
     var a = seed >>> 0;
@@ -115,6 +116,13 @@
     var tilt = num(risk.unsureHome, 0) * side * normal(luck);
     drift += num(risk.unsureStock, 0) * side * normal(luck) / 12;
     var crash = set.shock.crash;
+    // Mortgage rates wander too, on their own draw. No link to stocks or homes is assumed.
+    var rate = null;
+    if (spec.refi && root.Rates) {
+      var tide = rng(set.seed * 6151 + pair * 49979687);
+      rate = spec.rateShift ? root.Rates.step(spec.annualRate, years, spec.rateShift, spec.rateYear)
+        : root.Rates.path(function () { return side * normal(tide); }, spec.annualRate, years);
+    }
     for (var y = 0; y < years; y++) {
       var sum = 0;
       var grow = 0;
@@ -148,7 +156,7 @@
         rent[k][y + 1] = Math.exp((rentTrend + tilt) * (y + 1) + rentLevel[k]);
       }
     }
-    return { months: months, stock: stock, price: price, rent: rent, off: off, frozen: frozen };
+    return { months: months, stock: stock, price: price, rent: rent, off: off, frozen: frozen, rate: rate };
   }
 
   // A stock account, taxed as it is sold, with an optional tax-free one (Roth or 401(k)) beside it.
@@ -201,6 +209,7 @@
     var forced = false;
     var under = false;
     var peak = 0;
+    var refis = 0;
     var rateNow = spec.annualRate;
     var infl = 1 + spec.inflation;
     var keep = spec.exit === 'keep';
@@ -371,15 +380,20 @@
 
     if (everyYear) out.push(record(0));
     for (var y = 0; y < years; y++) {
-      if (spec.refiYear > 0 && y === spec.refiYear && spec.refiRate > 0) {
-        rateNow = spec.refiRate;
-        homes.forEach(function (h, i) {
+      if (mkt.rate) {
+        rateNow = mkt.rate[y];
+        // Lenders want a paycheck and a quarter of the home's value in equity, so a crash or a layoff can shut
+        // the door just when rates are low.
+        if (spec.refi === 'auto' && !mkt.off[y] && !mkt.frozen[y]) homes.forEach(function (h, i) {
           var rate = rateFor(i);
-          if (!(h.balance > 0) || rate >= h.rate) return;
-          acct.spend(h.balance * spec.closingCostRate, y);
+          var cost = h.balance * spec.closingCostRate;
+          if (y - h.loanYear < 1 || h.balance <= root.Rates.RULE.minLeft * h.loan0 || !root.Rates.worthIt(h.rate, rate, spec.closingCostRate)) return;
+          if (h.balance > REFI_LTV * valueOf(h, y) * h.luck || afterTaxCash() < cost) return;
+          acct.spend(cost, y);
           h.rate = rate;
           h.payment = RM.mortgagePayment(h.balance, rate, spec.years);
           h.loanYear = y;
+          refis += 1;
         });
       }
       for (var b = 0; b < BUYS_PER_YEAR; b++) if (!buy(y)) break;
@@ -452,7 +466,7 @@
       if (debt > worth) under = true;
       if (everyYear || y === years - 1) out.push(record(y + 1));
     }
-    return { path: out, forced: forced, under: under, peak: peak, worst: worst };
+    return { path: out, refis: refis, forced: forced, under: under, peak: peak, worst: worst };
   }
 
   // The same cash in stocks. `borrow` keeps it at two dollars of stock per dollar of your own, the most a
@@ -543,12 +557,13 @@
     var margin = [];
     var worst = [];
     var marginAhead = 0;
-    var count = { forced: 0, under: 0, called: 0, never: 0 };
+    var count = { refi: 0, forced: 0, under: 0, called: 0, never: 0 };
     for (var sim = 0; sim < set.sims; sim++) {
       var mkt = market(spec, set, sim, years);
       var land = landlord(spec, set, mkt, plan, sim, years, everyYear);
       var inv = investor(spec, set, mkt, years, false, everyYear);
       if (land.forced) count.forced += 1;
+      if (land.refis) count.refi += 1;
       if (land.under) count.under += 1;
       if (!land.peak) count.never += 1;
       worst.push(land.worst);
@@ -585,6 +600,7 @@
       rows: rows,
       end: rows[rows.length - 1],
       forced: count.forced / set.sims,
+      refinanced: count.refi / set.sims,
       under: count.under / set.sims,
       never: count.never / set.sims,
       worst: spread(worst),

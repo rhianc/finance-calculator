@@ -37,8 +37,11 @@
       hoursMonth: clamp(finite(src.hoursMonth, 0), 0, 700),
       hourValue: Math.max(0, finite(src.hourValue, 0)),
       extraMonth: Math.max(0, finite(src.extraMonth, 0)),
-      refiYear: clamp(Math.round(finite(src.refiYear, 0)), 0, 50),
-      refiRate: clamp(finite(src.refiRate, 0), 0, 0.5),
+      // Mortgage rates wander once this is set: 'auto' refinances when they fall far enough, 'never' does not.
+      // Left out, the rate stays put. rateShift, if set, moves rates once, in rateYear.
+      refi: src.refi === 'auto' || src.refi === 'never' ? src.refi : '',
+      rateShift: clamp(finite(src.rateShift, 0), -0.2, 0.2),
+      rateYear: clamp(Math.round(finite(src.rateYear, 3)), 2, 50),
       annualRate: clamp(finite(src.annualRate, 0), 0, 0.5),
       years: clamp(finite(src.years, 30), 0, 50),
       horizonYears: clamp(finite(src.horizonYears, 30), 0, 50),
@@ -198,7 +201,11 @@
     var stockTypical = (1 + spec.stockReturn) * Math.exp(-spec.stockVol * spec.stockVol / 2) - 1;
     var stockMonthly = monthlyFromAnnual(stockTypical - spec.investmentDrag);
     var home = price + rehab * spec.rehabValue;
-    var loanEnd = nLoan;
+    // The average loan over many rate paths. Extra principal is left to the plain loan.
+    var plan = spec.refi === 'auto' && root.Rates && loan0 > 0 && nHor > 0 && !spec.extraMonth
+      ? root.Rates.average({ rate: spec.annualRate, years: spec.years, months: nHor, cost: spec.closingCostRate,
+        ltv: loan0 / price, growth: spec.homeAppreciation, shift: spec.rateShift, year: spec.rateYear }) : null;
+    var loanEnd = plan ? Infinity : nLoan;
     var balance = loan0;
     var stock = cashIn;
     var stockBasis = stock;
@@ -297,21 +304,18 @@
         ytd = blankYear();
       }
 
-      // Refinance what is owed into a new loan at the new rate, over a fresh term. The costs are cash.
       var refiCost = 0;
-      if (spec.refiYear > 0 && spec.refiRate > 0 && m === spec.refiYear * 12 && balance > 0) {
-        refiCost = balance * spec.closingCostRate;
-        r = spec.refiRate / 12;
-        payment = mortgagePayment(balance, spec.refiRate, spec.years);
-        loanEnd = m + nLoan;
-      }
-
       var startBalance = balance;
       home *= 1 + homeMonthly;
 
       var interest = 0;
       var principal = 0;
-      if (startBalance > 0 && m < loanEnd) {
+      if (plan) {
+        interest = loan0 * plan.interest[m];
+        principal = loan0 * plan.principal[m];
+        refiCost = loan0 * plan.cost[m];
+        balance = loan0 * plan.start[m + 1];
+      } else if (startBalance > 0 && m < loanEnd) {
         if (r === 0) {
           principal = Math.min(payment, startBalance);
         } else {
@@ -502,7 +506,7 @@
     var hi = 0.2;
     for (var j = 0; j < 16; j++) {
       var mid = (lo + hi) / 2;
-      var got = returns(project(Object.assign({}, spec, { annualRate: mid, refiYear: 0 }))).home;
+      var got = returns(project(Object.assign({}, spec, { annualRate: mid, refi: '' }))).home;
       if (got > cash) lo = mid;
       else hi = mid;
     }

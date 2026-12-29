@@ -1,8 +1,12 @@
 load('js/taxes.js');
+load('js/rates.js');
 load('js/model.js');
 load('js/markets.js');
 load('js/rental-model.js');
 load('js/rental-race.js');
+load('js/odds.js');
+load('js/carry.js');
+load('js/places.js');
 
 var M = FinanceModel;
 var failed = 0;
@@ -442,7 +446,7 @@ var mt = RM.metrics(rp);
 near('cap rate is rent less expenses over the price', mt.capRate, (2600 * 0.95 * 0.92 * 12 - 4000 - 1500 - 4000) / 400000, 1e-9);
 var evenRun = RM.metrics(RM.project(Object.assign({}, rentalBase, { rentMonth: mt.breakEvenRent })));
 near('at the break-even rent the cash flow before tax is zero', evenRun.cashOnCash, 0, 1e-9);
-var refi = RM.project(Object.assign({}, rentalBase, { refiYear: 1, refiRate: 0.04 }));
+var refi = RM.project(Object.assign({}, rentalBase, { refi: 'auto', rateShift: -0.02, rateYear: 2 }));
 check('refinancing to a lower rate cuts the payment', refi.points[14].payment < rp.points[14].payment && refi.points[13].refiCost > 0);
 var extra = RM.project(Object.assign({}, rentalBase, { horizonYears: 30, extraMonth: 1000 }));
 check('extra principal pays the loan off early', extra.points[240].balance === 0);
@@ -511,6 +515,60 @@ var left = RR.market(mSpec, RR.settings({ risk: Object.assign({}, RR.RISK, { uns
 var right = RR.market(mSpec, RR.settings({ risk: Object.assign({}, RR.RISK, { unsureStock: 0 }) }), 1, 1);
 var typicalYear = FinanceModel.typicalReturn(0.079, 0.19) - (raceBase.investmentDrag || 0);
 near('mirrored markets average to the typical path', (Math.log(left.stock[0]) + Math.log(right.stock[0])) / 2, Math.log(1 + typicalYear), 1e-9);
+
+// Refinancing.
+var flat = Rates.loan([0.07, 0.07, 0.07], { years: 30, months: 36, cost: 0.02 });
+near('a loan that is never refinanced matches the closed form', flat.start[36], M.balanceAfter(1, 0.07, 30, 36), 1e-9);
+var dropped = Rates.loan(Rates.step(0.07, 10, -0.02, 3), { years: 30, months: 120, cost: 0.02 });
+check('a 2-point drop is taken once, at the start of year 3', dropped.count === 1 && dropped.first === 2 && dropped.cost[24] > 0 && dropped.cost[23] === 0);
+near('the new loan is what was owed, at the new rate', dropped.interest[24], dropped.start[24] * 0.05 / 12, 1e-12);
+check('a small drop is not worth the cost', Rates.loan(Rates.step(0.07, 10, -0.005, 3), { years: 30, months: 120, cost: 0.02 }).count === 0);
+check('rates that rise change nothing', Rates.loan(Rates.step(0.07, 10, 0.02, 3), { years: 30, months: 120, cost: 0.02 }).count === 0);
+check('owing more than the home is worth blocks it', Rates.loan(Rates.step(0.07, 10, -0.02, 3), { years: 30, months: 120, cost: 0.02, cover: function () { return 0.9; } }).count === 0);
+var wander = Rates.average({ rate: 0.072, years: 30, months: 360, cost: 0.02, ltv: 0.8, growth: 0.03 });
+check('rates that wander get refinanced in most markets, not all', wander.share > 0.5 && wander.share < 0.98);
+var paid = 0;
+for (var pm = 0; pm < 360; pm++) paid += wander.principal[pm];
+near('what is paid off and what is left add up to the loan', paid + wander.start[360], 1, 1e-9);
+var liveBase = { price: 500000, downPayment: 100000, annualRate: 0.072, years: 30, horizonYears: 30, propertyTaxRate: 0.011, taxGrowth: 'prop13', insuranceYear: 2000,
+  maintenanceRate: 0.007, closingCostRate: 0.02, sellingCostRate: 0.06, homeAppreciation: 0.034, rentGrowth: 0.034, stockReturn: 0.079, stockVol: 0.19, investmentDrag: 0.004,
+  inflation: 0.022, rentMonth: 2400, filingStatus: 'mfj', income: 300000, otherSalt: 19441, stateCode: 'CA' };
+function live(change) { var p = M.project(Object.assign({}, liveBase, change)).points; return p[p.length - 1]; }
+function edge(p) { return p.houseReal - p.rentReal; }
+check('the choice to refinance helps the buyer', edge(live({ refi: 'auto' })) > edge(live({})));
+check('a 2-point drop helps more', edge(live({ refi: 'auto', rateShift: -0.02, rateYear: 3 })) > edge(live({ refi: 'auto' })));
+near('savings left over sit on both sides', live({ savings: 150000 }).rentPortfolio - live({}).rentPortfolio, live({ savings: 150000 }).taxPortfolio - live({}).taxPortfolio, 0.01);
+check('a big bill, doubled insurance, and a renter who saves half each do what they say', edge(live({ billAmount: 50000, billYear: 4 })) < edge(live({}))
+  && edge(live({ insuranceDoubles: 3 })) < edge(live({})) && edge(live({ renterSaves: 0.5 })) > edge(live({})));
+near('tax in a later year is this year\'s, scaled, below the 3.8% tax', TaxRules.laterGainTax({ income: 60000, status: 'mfj', state: 'TX', longTerm: true }, 0, 50000, 2),
+  2 * TaxRules.taxOnGain({ income: 60000, status: 'mfj', state: 'TX', taxableGain: 25000, longTerm: true }), 1e-6);
+near('take-home pay on $100,000 single in Texas', TaxRules.takeHome('TX', 'single', 100000, ''), 100000 - 7650 - TaxRules.ordinaryTax('single', 83900), 1e-6);
+var kept = RentalRace.bet(Object.assign({}, rentalBase, { refi: 'never', horizonYears: 20 }), { sims: 100, startCash: 300000 }, { exposure: 2, down: 0.25, plan: 'save' }, false);
+var took = RentalRace.bet(Object.assign({}, rentalBase, { refi: 'auto', horizonYears: 20 }), { sims: 100, startCash: 300000 }, { exposure: 2, down: 0.25, plan: 'save' }, false);
+check('landlords refinance too, and it helps', took.refinanced > 0.3 && kept.refinanced === 0 && took.value > kept.value);
+
+// Can you carry it.
+var buyer = Object.assign({}, liveBase, { savings: 200000 });
+var carry = Carry.check(buyer, { debts: 500, spend: 4000 });
+near('cash to close is the down payment and fees', carry.toClose, 110000, 1e-6);
+near('and the rest is left', carry.left, 90000, 1e-6);
+near('the lender counts debts but not upkeep', carry.debt, (carry.housing - 500000 * 0.007 / 12 + 500) / 25000, 1e-9);
+check('too little saved fails', !Carry.check(Object.assign({}, buyer, { savings: 100000 }), {}).ok.close);
+var top = Carry.most(buyer, { debts: 500, spend: 4000 });
+function passesAt(price) { return Carry.check(Object.assign({}, buyer, M.atPrice(buyer, price)), { debts: 500, spend: 4000 }).passes; }
+check('the most you could pay is the edge of passing', top > 0 && passesAt(top - 2000) && !passesAt(top + 2000));
+var paths = Carry.ways(buyer, 0.007, {});
+check('ways to pay leave out what savings cannot cover, and mark yours', paths.every(function (w) { return w.left >= 0; }) && paths.filter(function (w) { return w.here; }).length === 1 && paths.some(function (w) { return w.years === 15; }));
+var putIn = paths.map(function (w) { var p = M.project(Object.assign({}, w.input, { stockReturn: 0, stockVol: 0, investmentDrag: 0, inflation: 0, insuranceGrowth: 0 })); return p.points[360].rentPortfolio; });
+check('every way to pay has the same money behind it', putIn.every(function (v) { return Math.abs(v - putIn[0]) < 1; }));
+var steady = Carry.moving([{ ahead: 0.2, buyValue: 1, rentValue: 2 }, { ahead: 0.6, buyValue: 2, rentValue: 1 }], 0.5);
+near('an unknown stay is the weighted average', steady.ahead, 0.4, 1e-12);
+near('and its Kelly value is the average of logs', steady.buyValue, 1, 1e-12);
+var fell = HomeOdds.odds(buyer, [3], { homeFactor: 0.8 })[0];
+check('a fall in price hurts the buyer only', fell.ahead < HomeOdds.odds(buyer, [3])[0].ahead && Math.abs(fell.rentValue / HomeOdds.odds(buyer, [3])[0].rentValue - 1) < 1e-9);
+check('a Roth or 401(k) helps the renter', HomeOdds.odds(buyer, [30], { shelter: true })[0].ahead < HomeOdds.odds(buyer, [30])[0].ahead);
+var halves = Places.split([5, 3, 9, 1].concat(Array.from({ length: 30 }, function (_, i) { return 10 + i; })).map(function (v) { return { score: v }; }));
+check('best and worst lists are ten each, in order', halves.best.length === 10 && halves.worst.length === 10 && halves.best[0].score === 39 && halves.worst[0].score === 1);
 
 // Places.
 var spots = HomeMarkets.ranked();

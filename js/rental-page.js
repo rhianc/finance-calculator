@@ -268,8 +268,7 @@
       hoursMonth: operator ? readNum('op-hours') : 0,
       hourValue: operator ? readNum('op-wage') : 0,
       extraMonth: Math.max(0, readNum('extra')),
-      refiYear: readNum('refi-year'),
-      refiRate: readNum('refi-rate') / 100
+      refi: $('refi').value
     };
   }
 
@@ -609,7 +608,7 @@
       ['Renovate for ' + pct(rehab) + '%, rent ' + pct(lift - 1) + '% higher', Object.assign({}, passive, { rentMonth: passive.rentMonth * lift, rehabRate: rehab, rehabValue: readNum('op-value') })],
       ['Manage it yourself, hours counted', Object.assign({}, passive, work)],
       ['Buy with no loan at all', Object.assign({}, passive, { downPayment: passive.price * (1 - passive.discount) }), true],
-      ['Loan rate 1.5 points lower', Object.assign({}, passive, { annualRate: Math.max(0, passive.annualRate - 0.015) })],
+      ['Loan rate 1.5 points lower from the start', Object.assign({}, passive, { annualRate: Math.max(0, passive.annualRate - 0.015) })],
       ['Inflation 2 points higher, loan rate fixed', Object.assign({}, passive, { inflation: passive.inflation + 0.02, homeAppreciation: passive.homeAppreciation + 0.02, rentGrowth: passive.rentGrowth + 0.02, stockReturn: passive.stockReturn + 0.02 })],
       ['Never sell, on either side', Object.assign({}, passive, { exit: 'keep' })],
       ['Everything the operator does', all],
@@ -631,10 +630,17 @@
 
   function later(input, change) { return Object.assign({}, input, change); }
 
+  function dropBy() { return Math.max(0, readNum('rate-drop')) / 100; }
+
+  function dropYear() { return Math.max(2, Math.round(readNum('rate-year'))); }
+
   function bites(input) {
     var slower = later(input, { homeAppreciation: input.homeAppreciation - 0.01, rentGrowth: input.rentGrowth - 0.01 });
     var list = [
       ['Nothing special', input, {}],
+      ['Rates fall ' + pct(dropBy()) + ' points in year ' + dropYear() + ', and you refinance', later(input, { refi: 'auto', rateShift: -dropBy(), rateYear: dropYear() }), {}],
+      [input.refi === 'auto' ? 'You never refinance' : 'You refinance whenever it pays', later(input, { refi: input.refi === 'auto' ? 'never' : 'auto' }), {}],
+      ['Rates rise 2 points in year 3 and stay up', later(input, { rateShift: 0.02, rateYear: 3 }), {}],
       ['A 2008-style crash in year 3, and a year out of work', input, { shock: { crash: 2 } }],
       ['You lose your job for a year, in year 3', input, { shock: { layoff: 2 } }],
       ['A tenant stops paying for nine months and does $15,000 of damage, in year 2', input, { shock: { tenant: 1 } }],
@@ -793,6 +799,8 @@
       main = mainRun(input, set, true);
       byPlan[main.plan] = main;
       renderHeadline(main, set);
+      $('refi-hint').textContent = 'Rates are as likely to rise as fall from here, and each home you buy gets the rate of its day. '
+        + (input.refi === 'auto' ? 'In ' + inHundred(main.refinanced) + ' markets at least one loan is refinanced. It costs ' + pct(input.closingCostRate) + '% of what is owed.' : 'You keep each loan whatever rates do.');
       renderRace(main);
       renderYears(main);
     });
@@ -1303,8 +1311,9 @@
     { key: 'wage', id: 'op-wage', def: 35 },
     { key: 'live', id: 'living', def: 7000 },
     { key: 'roth', id: 'shelter', def: 0 },
-    { key: 'refi', id: 'refi-year', def: 0 },
-    { key: 'refirate', id: 'refi-rate', def: 5.5 }
+    { key: 'refi', id: 'refi', def: 'auto', text: true },
+    { key: 'drop', id: 'rate-drop', def: 2 },
+    { key: 'dropyr', id: 'rate-year', def: 3 }
   ];
 
   function writeQuery() {

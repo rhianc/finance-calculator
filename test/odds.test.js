@@ -1,5 +1,5 @@
 // Checks the lognormal odds against full month-by-month simulations of the same markets.
-['taxes', 'model', 'markets', 'rental-model', 'rental-race', 'odds'].forEach(function (f) { load('js/' + f + '.js'); });
+['taxes', 'rates', 'model', 'markets', 'rental-model', 'rental-race', 'odds'].forEach(function (f) { load('js/' + f + '.js'); });
 
 var failed = 0;
 function check(name, ok, detail) {
@@ -38,6 +38,7 @@ function simulate(input, years, sims) {
     var homeTilt = normal() * R.unsureHome;
     var luck = Math.exp(R.house * normal());
     var path = { home: [], rent: [], stock: [], monthly: [] };
+    if (input.refi) path.rates = Rates.path(normal, input.annualRate, last);
     var shared = 0;
     for (var y = 0; y < last; y++) {
       var sum = 0;
@@ -80,6 +81,8 @@ var homes = {
   'low rent': but({ rentMonth: 2200 }),
   'Ohio': but({ price: 240000, downPayment: 48000, rentMonth: 1900, stateCode: 'OH', taxGrowth: 'market', propertyTaxRate: 0.015, homeAppreciation: 0.025, rentGrowth: 0.025 }),
   'small down payment, kept': but({ downPayment: 17500, rentMonth: 2800, exit: 'keep' }),
+  'refinancing, with savings': but({ refi: 'auto', annualRate: 0.072, rentMonth: 2400, savings: 160000 }),
+  'refinancing, small down payment': but({ refi: 'auto', annualRate: 0.08, downPayment: 25000, rentMonth: 2600, savings: 60000 }),
   'expensive': but({ price: 1500000, downPayment: 600000, rentMonth: 5000 })
 };
 var years = [5, 30];

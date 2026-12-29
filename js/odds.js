@@ -100,6 +100,7 @@
 
   // Odds after each of `years`: { year, ahead, buy: {low, mid, high}, rent: {...}, buyValue, rentValue }.
   // Values are Kelly's measure, average log wealth as dollars, floored at `floor`.
+  // options.homeFactor scales the home's price at the end; options.shelter keeps the stocks in a Roth or 401(k).
   function odds(raw, years, options) {
     var FM = root.FinanceModel;
     var risk = (options && options.risk) || root.RentalRace.RISK;
@@ -109,16 +110,20 @@
     var keep = input.exit === 'keep';
     var exclusion = FM.RULES.gainExclusion[input.filingStatus];
 
-    function tax(gain, extra, long) {
-      if (keep || !(gain > 0)) return 0;
+    var shelter = !!(options && options.shelter);
+    var fall = options && options.homeFactor > 0 ? options.homeFactor : 1;
+
+    // `stock` marks a gain in a stock account, which owes nothing if the money is in a Roth or 401(k).
+    function tax(gain, long, ix, stock) {
+      if (keep || !(gain > 0) || (stock && shelter)) return 0;
       if (input.income == null) return gain * ((long ? input.ltcgRate : input.federalRate) + input.stateRate);
-      return root.TaxRules.taxOnGain({ income: input.income + extra, status: input.filingStatus, state: input.stateCode,
-        city: input.cityName, taxableGain: gain, longTerm: long });
+      return root.TaxRules.laterGainTax({ income: input.income, status: input.filingStatus, state: input.stateCode,
+        city: input.cityName, longTerm: long }, 0, gain, ix);
     }
 
     var cases = CASES.map(function (c) {
       var tilt = c[0] * risk.unsureHome;
-      var next = Object.assign({}, raw, { horizonYears: last,
+      var next = Object.assign({}, raw, { horizonYears: last, investmentDrag: shelter ? 0 : input.investmentDrag,
         homeAppreciation: (1 + input.homeAppreciation) * Math.exp(tilt) - 1, rentGrowth: (1 + input.rentGrowth) * Math.exp(tilt) - 1 });
       var steady = FM.project(next);
       var monthly = Math.pow(1 + steady.stockAnnual, 1 / 12);
@@ -131,6 +136,7 @@
       var sdH = Math.sqrt(home.variance);
       var real = Math.pow(1 + input.inflation, T);
       var long = T > 1;
+      var ix = Math.pow(1 + input.inflation, T - 1);
       var free = T >= 2 ? exclusion : 0;
       var ahead = 0;
       var buy = [];
@@ -147,19 +153,19 @@
         // Stock accounts after tax, by how stocks did.
         var stocks = nodes.map(function (n) {
           var a = renter ? Math.exp(renter.mu + renter.sd * n.z) : 0;
-          return { w: n.w, z: n.z, rent: (renter ? a - tax(a - renter.basis, 0, long) : 0) / real, side: side ? Math.exp(side.mu + side.sd * n.z) : 0 };
+          return { w: n.w, z: n.z, rent: (renter ? a - tax(a - renter.basis, long, ix, true) : 0) / real, side: side ? Math.exp(side.mu + side.sd * n.z) : 0 };
         });
         stocks.forEach(function (s) {
           rent.push([s.rent, s.w * c.weight]);
           rentLog += s.w * c.weight * Math.log(Math.max(floor, s.rent));
-          s.sideTax = side ? tax(s.side - side.basis, 0, long) : 0;
+          s.sideTax = side ? tax(s.side - side.basis, long, ix, true) : 0;
         });
         nodes.forEach(function (n) {
           stocks.forEach(function (s) {
-            var value = at.home * Math.exp(sdH * (rho * s.z + free2 * n.z));
+            var value = fall * at.home * Math.exp(sdH * (rho * s.z + free2 * n.z));
             var sold = keep ? value : value * (1 - input.sellingCostRate);
             var gain = Math.max(0, sold - input.price * (1 + input.closingCostRate) - free);
-            var net = (sold - at.balance - tax(gain, 0, long) + s.side - s.sideTax) / real;
+            var net = (sold - at.balance - tax(gain, long, ix, false) + s.side - s.sideTax) / real;
             var w = n.w * s.w * c.weight;
             if (net > s.rent) ahead += w;
             buy.push([net, w]);

@@ -36,6 +36,7 @@
   <section class="card" aria-label="What you can move">
     <div class="surplus" id="stat-odds" aria-live="polite"></div>
     <p class="fine" id="stat-odds-line"></p>
+    <p class="fine neg" id="stat-carry" hidden></p>
     <p class="fine" id="stat-rent" hidden></p>
     <div class="sliders">
       <div class="slider">
@@ -123,6 +124,37 @@
       </div>
       <p class="hint span-2" id="income-hint"></p>
       <div class="field">
+        <label for="cash">Savings outside retirement</label>
+        <div class="control">
+          <span class="unit prefix">$</span>
+          <input id="cash" inputmode="decimal" autocomplete="off" value="150,000">
+        </div>
+      </div>
+      <div class="field">
+        <label for="debts">Car, student, card payments</label>
+        <div class="control">
+          <span class="unit prefix">$</span>
+          <input id="debts" inputmode="decimal" autocomplete="off" value="0">
+          <span class="unit">/mo</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="spend">Living costs besides housing</label>
+        <div class="control">
+          <span class="unit prefix">$</span>
+          <input id="spend" inputmode="decimal" autocomplete="off" value="4,000">
+          <span class="unit">/mo</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="refi">When rates drop</label>
+        <select id="refi" class="bare">
+          <option value="auto" selected>Refinance</option>
+          <option value="never">Keep the loan</option>
+        </select>
+      </div>
+      <p class="hint span-2" id="refi-hint"></p>
+      <div class="field">
         <label for="basis">Growth rates</label>
         <select id="basis" class="bare">
           <option value="forecast" selected>Forecast</option>
@@ -181,6 +213,19 @@
             <div class="control">
               <input id="loan-years" type="number" min="1" max="40" step="1" value="30" inputmode="numeric">
               <span class="unit">yrs</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="rate-drop">What if: rates fall by</label>
+            <div class="control">
+              <input id="rate-drop" type="number" min="0" max="10" step="0.25" value="2" inputmode="decimal">
+              <span class="unit">points</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="rate-year">What if: in year</label>
+            <div class="control">
+              <input id="rate-year" type="number" min="2" max="30" step="1" value="3" inputmode="numeric">
             </div>
           </div>
           <div class="field">
@@ -304,12 +349,12 @@
 
   <section class="card" aria-labelledby="odds-heading">
     <h2 id="odds-heading">The odds</h2>
-    <p class="section-lead">How often buying leaves you with more, by how long you stay. Stocks, home prices, and rents all vary, and the forecasts can be wrong.</p>
+    <p class="section-lead">How often buying leaves you with more, by how long you stay. Stocks, home prices, rents, and mortgage rates all vary, and the forecasts can be wrong.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th scope="col">You stay</th><th scope="col">Buying wins</th><th scope="col">Kelly says</th><th scope="col">Buy, 8 in 10 land in</th><th scope="col">Rent, 8 in 10 land in</th></tr></thead>
         <tbody id="odds-body"></tbody>
-        <caption>Net worth from this choice, in today's dollars after tax. Kelly compares average log wealth, so a ruinous outcome counts for more than a great one.</caption>
+        <caption>Net worth, from the savings you start with, in today's dollars after tax. Kelly compares average log wealth, so a ruinous outcome counts for more than a great one.</caption>
       </table>
     </div>
 
@@ -321,14 +366,55 @@
       </table>
     </div>
 
+    <h3>What if</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">What happens</th><th scope="col">Buying wins</th><th scope="col">Kelly says</th></tr></thead>
+        <tbody id="if-body"></tbody>
+        <caption>One change at a time, on top of the ordinary ups and downs. A 6% chance of moving each year means half have moved by year 12, about how long a typical owner has been in their home.</caption>
+      </table>
+    </div>
+
     <h3>What could bite you</h3>
     <ul class="left-out">
       <li>Moving early. A job, a divorce, or a baby can cut the stay short, and the first years are where buying loses. Judge by the shortest stay you can picture, not the longest.</li>
-      <li>Losing your income. A missed mortgage can force a sale at a bad time, often when prices are down. Keep six months of costs outside the down payment. A renter can move somewhere cheaper.</li>
+      <li>Counting on a refinance. Rates often fall when jobs are being lost and prices are down, and a lender wants a paycheck and some equity. Buy only if you can live with the first payment for good.</li>
+      <li>A loan that is not a plain fixed one. An adjustable rate or a temporary buydown can jump after a few years.</li>
       <li>Renting without investing. The renter's side only works if the difference is invested every month, through crashes. If you would spend it, buying is ahead by more than this shows.</li>
-      <li>A roof, a foundation, or a special assessment. Maintenance here is a steady share of the price, but it comes in lumps.</li>
       <li>One house, one town. Your home, your job, and your savings can all fall together.</li>
       <li>Insurance that jumps or is cancelled, and a flood or quake that a standard policy leaves out.</li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="carry-heading">
+    <h2 id="carry-heading">Can you carry it</h2>
+    <p class="section-lead">Good odds do not help if you are forced out early. Check this before the odds.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Test</th><th scope="col">You</th><th scope="col">Pass?</th></tr></thead>
+        <tbody id="carry-body"></tbody>
+      </table>
+    </div>
+    <p class="fine" id="carry-most"></p>
+    <p class="hint">Take-home pay is after federal, state, and payroll tax, and is an estimate. Fannie Mae allows debts up to 45% of income when a person reviews the loan and 50% when its software does; other lenders differ. A preapproval letter is the real test.</p>
+
+    <h3>How much to put down</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">How you pay</th><th scope="col">Savings left</th><th scope="col">Buying wins</th><th scope="col">Kelly value</th></tr></thead>
+        <tbody id="pay-body"></tbody>
+      </table>
+    </div>
+    <p class="hint" id="pay-note"></p>
+    <p class="hint">The 15-year loan is set 0.6 points under yours, the gap in Freddie Mac's survey of December 24, 2026. Less than 20% down adds PMI until you owe 80% of the price. Ways your savings cannot cover are left out.</p>
+
+    <h3>Before you sign</h3>
+    <ul class="left-out">
+      <li>Put real numbers in: the lender's quoted rate and fees, an insurance quote for that address, and the tax a new owner will pay, not the seller's bill.</li>
+      <li>Find what a home like it actually rents for. That number moves the answer the most.</li>
+      <li>Get quotes from at least three lenders on the same day. Points paid up front are lost if you refinance or move.</li>
+      <li>Pay for the inspection and a sewer scope. Look up flood, fire, and quake risk, and price the cover a standard policy leaves out.</li>
+      <li>For an HOA, read the budget, the reserves, and any planned special assessment.</li>
     </ul>
   </section>
 
@@ -440,7 +526,7 @@
     <p>This is <em>Sell everything</em>. <em>Keep it all</em> sells nothing: \(W^H_t = (H_t - B_t + T_t)/(1+i)^{t/12}\) and \(W^R_t = S_t/(1+i)^{t/12}\), with no cost to sell and no tax on either side. Selling taxes the whole gain in one year at top rates, so it is the harsher case; keeping is closer to holding until a step-up at death.</p>
     <div class="math">\[ \mathrm{Gain}_t = \max\left(0,\ H_t(1-c_s) - H_0(1+c_b)\right) \]</div>
     <div class="math">\[ G_t = \text{tax on }\max(0,\ \mathrm{Gain}_t - X_t)\text{, stacked on top of household income} \]</div>
-    <p>\(X_t\) is 0 until the home has been held 24 months, then $250,000 for a single filer and $500,000 for a joint return. Standard deduction the wages did not use comes off the taxable gain. Through 12 months the federal piece is ordinary income, stacked on the wages. After more than 12 months it is long-term gain, 0%, 15%, and 20% in the 2026 bands, and the wages fill those bands from the bottom. The 3.8% net investment income tax applies to the smaller of the taxable gain and the amount by which wages plus that gain exceed $250,000 joint or $200,000 single. State tax is the extra state tax from adding the gain on top of wages. Maryland adds 2% of the taxable gain when wages plus the gain exceed $350,000. Minnesota adds 1% of the gain above $1,000,000.</p>
+    <p>\(X_t\) is 0 until the home has been held 24 months, then $250,000 for a single filer and $500,000 for a joint return. Standard deduction the wages did not use comes off the taxable gain. Through 12 months the federal piece is ordinary income, stacked on the wages. After more than 12 months it is long-term gain, 0%, 15%, and 20% in the 2026 bands, and the wages fill those bands from the bottom. The 3.8% net investment income tax applies to the smaller of the taxable gain and the amount by which wages plus that gain exceed $250,000 joint or $200,000 single. Your income and the brackets rise with inflation. The home-sale exclusion and the 3.8% tax's threshold are fixed dollars in the law, so they do not. State tax is the extra state tax from adding the gain on top of wages. Maryland adds 2% of the taxable gain when wages plus the gain exceed $350,000. Minnesota adds 1% of the gain above $1,000,000.</p>
     <p>Both stock accounts are sold the same month, and their gains are taxed too. \(G^T_t\) is the tax on \(T_t - \hat T_t\), stacked on top of the house gain. \(G^S_t\) is the tax on \(S_t - \hat S_t\). Each uses the same rules as the house, without the exclusion. A loss is not credited.</p>
     <div class="math">\[ L_t = H_t(1-c_s) - B_t - G_t \]</div>
     <div class="math">\[
@@ -453,7 +539,12 @@
     <p>No simulation is needed here. Stocks and home prices are lognormal, and an account fed by yearly deposits \(D_j\) is close to it, so each account is replaced by the lognormal with the same mean and variance (Fenton, 1960):</p>
     <div class="math">\[ S_T = \sum_j D_j\, e^{X_j} \approx e^{m + sZ}, \qquad s^2 = \ln\frac{\mathrm{E}[S_T^2]}{\mathrm{E}[S_T]^2}, \qquad m = \ln \mathrm{E}[S_T] - \tfrac{1}{2}s^2 \]</div>
     <p>The home and the stocks are then added up over every pairing of good and bad luck, with their correlation, the loan, the sale, and tax on each. Checked against 4,000 simulated markets for each of six very different homes at 3, 7, 15, and 30 years, the odds were within about 2 in 100, and typical outcomes within a few percent. The bad end is less exact: up to about 15% too gloomy for the home after 30 years.</p>
-    <p>National home prices move 7.2% a year with a 0.4 correlation to stocks, and a metro's own part 4.6%, from Case-Shiller, 1991 to 2026. One house adds 10% at resale, near what Giacoletti (2021) found. The long-run averages are uncertain too: 1.5 points a year for stocks and 0.75 for homes and rents, which is an assumption. Kelly's measure is \(e^{\mathrm{E}[\ln W]}\), with \(W\) never less than a year of rent.</p>
+    <p>National home prices move 7.2% a year with a 0.4 correlation to stocks, and a metro's own part 4.6%, from Case-Shiller, 1991 to 2026. One house adds 10% at resale, near what Giacoletti (2021) found. The long-run averages are uncertain too: 1.5 points a year for stocks and 0.75 for homes and rents, which is an assumption. Kelly's measure is \(e^{\mathrm{E}[\ln W]}\), with \(W\) never less than a year of rent. \(W\) counts the savings you have left after closing, invested on both sides, because the same loss hurts less when you have more behind you.</p>
+
+    <h3>Refinancing</h3>
+    <p>The mortgage rate starts at yours and wanders. A typical year moves it about 0.75 points and five years about 1.5, close to Freddie Mac's yearly averages from 1990 to 2026 (0.72 and 1.6). It is as likely to rise as to fall, though rates mostly fell over those years, and is assumed to have no link to stocks or home prices. Once a year you look: if the rate \(R'\) is far enough below yours, \(R\), the balance goes into a new loan of the same length and you pay the fee \(c_b\) in cash.</p>
+    <div class="math">\[ 3\,(R - R') \ge c_b \]</div>
+    <p>A lender also wants the loan at or under 95% of the home's value, and nobody bothers once less than 30% of the first loan is left. The page follows the average loan over 200 such paths. Checked against 1,200 markets that each refinance on their own, the odds agreed within about 3 in 100.</p>
 
     <h3>User cost against rent</h3>
     <p>The same comparison in one line, from Poterba: what owning costs per dollar of house each year. \(s - d\) is what the money would earn in stocks, \(\rho\) the property tax rate, \(m\) maintenance, \(n\) insurance and HOA over the price, and \(T\) the comparison length.</p>
@@ -492,15 +583,13 @@
 
     <h3>Left out on purpose</h3>
     <ul class="left-out">
-      <li>Extra principal payments, refinancing, and adjustable rates.</li>
+      <li>Extra principal payments, cash-out loans, and adjustable rates.</li>
       <li>Deducting PMI, which returns in 2026 but phases out from $100,000 of income and is gone above $109,000. FHA loans that keep a premium for the life of the loan.</li>
-      <li>Income and the 2026 brackets are not inflated.</li>
       <li>Dependents, the alternative minimum tax, and New York's tax-benefit recapture.</li>
       <li>Most local wage taxes, except New York City and Philadelphia. Those are not applied to the sale.</li>
       <li>Payroll taxes, and the federal-tax deduction in Alabama, Missouri, and Oregon.</li>
       <li>A partial home-sale exclusion, depreciation from a rental period, and improvements added to basis.</li>
-      <li>Irregular repairs and special assessments.</li>
-      <li>Losing your income, and a sale forced by it.</li>
+      <li>Losing your income. What if and Can you carry it show it one case at a time, but it is not in the odds.</li>
       <li>Gain on stock deposits made in the last year, which is taxed as long-term along with the rest.</li>
     </ul>
     </details>
@@ -508,22 +597,24 @@
 </main>
 
 <footer class="wrap">
-  <p>For a home you live in. Brackets are tax year 2026. Appreciation is FHFA, 1991–2026. Rent growth is BLS, 1990–2025. Insurance is an Insurify average scaled to the building's share of the price, with upkeep spread the same way. Rents and prices are Zillow, single-family, November 2026. Property tax is Census and the Lincoln Institute, without flood. Not a quote, and not tax or investment advice.</p>
+  <p>For a home you live in. Brackets are tax year 2026. Appreciation is FHFA, 1991–2026. Rent growth is BLS, 1990–2025. Insurance is an Insurify average scaled to the building's share of the price, with upkeep spread the same way. Rents and prices are Zillow, single-family, November 2026. Property tax is Census and the Lincoln Institute, without flood. Mortgage rate history is Freddie Mac, through December 24, 2026. Not a quote, and not tax or investment advice.</p>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-<script src="js/taxes.js?v=13"></script>
-<script src="js/model.js?v=14"></script>
+<script src="js/taxes.js?v=14"></script>
+<script src="js/rates.js?v=1"></script>
+<script src="js/model.js?v=15"></script>
 <script src="js/markets.js?v=18"></script>
-<script src="js/rental-model.js?v=18"></script>
-<script src="js/rental-race.js?v=2"></script>
-<script src="js/odds.js?v=1"></script>
+<script src="js/rental-model.js?v=19"></script>
+<script src="js/rental-race.js?v=3"></script>
+<script src="js/odds.js?v=2"></script>
+<script src="js/carry.js?v=1"></script>
 <script src="js/places.js?v=1"></script>
 <script src="js/redfin.js?v=1"></script>
 <script src="js/charts.js?v=33"></script>
 <script src="js/knobs.js?v=2"></script>
-<script src="js/main.js?v=33"></script>
+<script src="js/main.js?v=34"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (!window.renderMathInElement) return;

@@ -239,6 +239,24 @@
     return fed + niit + state;
   }
 
+  // The same tax in a later year. Brackets and wages have both grown by `ix`; the 3.8% tax's threshold is a fixed
+  // dollar amount in the law, so it has not. `income` is in today's dollars, the gains in that year's.
+  function laterGainTax(opts, extra, gain, ix) {
+    if (!(gain > 0)) return 0;
+    var status = statusOf(opts.status);
+    var base = Math.max(0, opts.income || 0) + Math.max(0, extra) / ix;
+    var plain = taxOnGain({ status: status, state: opts.state, city: opts.city, income: base, taxableGain: gain / ix, longTerm: opts.longTerm });
+    return ix * (plain - niitTax(status, base, gain / ix)) + niitTax(status, base * ix, gain);
+  }
+
+  // What wages leave after federal, state, and payroll tax. Social Security stops at the 2026 wage base, taken
+  // as one earner's.
+  function takeHome(code, status, income, city) {
+    income = Math.max(0, income || 0);
+    var payroll = 0.062 * Math.min(income, 184500) + 0.0145 * income + 0.009 * Math.max(0, income - NIIT_THRESHOLD[statusOf(status)]);
+    return income - payroll - ordinaryTax(statusOf(status), Math.max(0, income - FED_STD[statusOf(status)])) - saltBill(code, status, income, city);
+  }
+
   function profile(code, status, income, city) {
     status = statusOf(status);
     income = Math.max(0, income || 0);
@@ -271,6 +289,8 @@
     saltBill: saltBill,
     stateMarginal: stateMarginal,
     taxOnGain: taxOnGain,
+    laterGainTax: laterGainTax,
+    takeHome: takeHome,
     ltcgTax: ltcgTax,
     profile: profile,
     saltCapForYear: saltCapForYear,

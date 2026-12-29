@@ -250,17 +250,16 @@
             </div>
           </div>
           <div class="field">
-            <label for="refi-year">Refinance everything in year</label>
+            <label for="rate-drop">What if: rates fall by</label>
             <div class="control">
-              <input id="refi-year" type="number" min="0" max="40" step="1" value="0" inputmode="decimal">
-              <span class="unit">0 = never</span>
+              <input id="rate-drop" type="number" min="0" max="10" step="0.25" value="2" inputmode="decimal">
+              <span class="unit">points</span>
             </div>
           </div>
           <div class="field">
-            <label for="refi-rate">Rate you refinance to</label>
+            <label for="rate-year">What if: in year</label>
             <div class="control">
-              <input id="refi-rate" type="number" min="0" max="15" step="0.1" value="5.5" inputmode="decimal">
-              <span class="unit">%</span>
+              <input id="rate-year" type="number" min="2" max="30" step="1" value="3" inputmode="numeric">
             </div>
           </div>
           <div class="field">
@@ -333,6 +332,14 @@
           <option value="keep">Keep it all</option>
         </select>
       </div>
+      <div class="field span-2">
+        <label for="refi">When rates drop</label>
+        <select id="refi" class="bare">
+          <option value="auto" selected>Refinance every home it pays to</option>
+          <option value="never">Keep the loans</option>
+        </select>
+      </div>
+      <p class="hint span-2" id="refi-hint"></p>
       <p class="hint span-2" id="basis-hint"></p>
 
       <details class="span-2 fold">
@@ -681,6 +688,9 @@
       <p>300 simulated markets, the same ones for every plan. The part of home prices every metro shares moved 7.2% a year and a metro's own part 4.6% (Case-Shiller, 19 metros, 1991 to 2026); the shared part had a 0.38 correlation with stocks. A year-to-year carryover of 0.35 makes the ten-year swing match. A single house adds 10% of luck at resale however long it is held, the pattern Giacoletti found (Review of Financial Studies, 2021). Tenants leave one year in three, and one year in ten brings a big repair; both average to your vacancy and maintenance rates. Rents drift 1.5% a year around their trend. Those last three are assumptions.</p>
       <p>Trouble comes in clusters. You lose your job for six months in 3% of years, 12% when stocks fall 15% or homes 5%: savings stop and living costs come out, on both sides. Lenders make no new loans in the year after homes fall 5%. One home in 33 a year has an eviction, costing four months of rent and $5,000. Forecasts can be wrong too, so each market draws its own long-run averages: stocks 1.5 points a year around the forecast, homes and rents 0.75. The rates are assumptions.</p>
 
+      <h3>Rates and refinancing</h3>
+      <p>The mortgage rate starts at yours and wanders. A typical year moves it about 0.75 points and five years about 1.5, close to Freddie Mac's yearly averages from 1990 to 2026 (0.72 and 1.6). It is as likely to rise as to fall, though rates mostly fell over those years. Each home you buy gets that year's rate. Once a year, every loan is refinanced into a new one of the same length if three years of lower interest cover the closing cost, the loan is at or under 75% of the home's value, you have the cash and a job, and lenders are lending. No link between rates and stocks or home prices is assumed.</p>
+
       <h3>The bet</h3>
       <p>\(W\) is what you are worth at the end, after tax and inflation, never less than a year of living costs. The bet \(f\) is property over net worth: you buy another home only if that leaves you at or under \(f\). The markets come in 150 mirrored pairs, which cancels most of the luck of the draw. The live-in page uses a formula instead; here homes are bought and force-sold along the way, and a formula missed by up to 10% on the biggest bets. Each size is tried with 20%, 30%, and 50% down, saving up or borrowing on equity. The pick is the smallest bet within 2% of the best.</p>
       <div class="math">\[ \text{Kelly value} = e^{\,\mathrm{E}[\ln W(f)]} \]</div>
@@ -733,26 +743,27 @@
         <li>Adjustable rates, prepayment penalties, and lenders calling a loan. Extra principal counts in the one-home figures, not the race.</li>
         <li>Deducting the cost of a refinance, and trading up with the 1031 exchange.</li>
         <li>Rent control.</li>
-        <li>Interest rates that move, and good deals getting harder to find as you grow.</li>
+        <li>Good deals getting harder to find as you grow.</li>
       </ul>
     </details>
   </section>
 </main>
 
 <footer class="wrap">
-  <p>For a rental, not a home you live in. Brackets are tax year 2026. Depreciation is 27.5 years. The loss allowance is the federal active-participation limit. Appreciation is FHFA, 1991–2026. Rent growth is BLS, 1990–2025. Land share is FHFA, 2022. Rent and prices follow Zillow's single-family figures, November 2026. Property tax is Census and the Lincoln Institute, raised where states tax rentals more. Insurance is an Insurify average scaled to the price, without flood. Not a quote, and not tax or investment advice.</p>
+  <p>For a rental, not a home you live in. Brackets are tax year 2026. Depreciation is 27.5 years. The loss allowance is the federal active-participation limit. Appreciation is FHFA, 1991–2026. Rent growth is BLS, 1990–2025. Land share is FHFA, 2022. Rent and prices follow Zillow's single-family figures, November 2026. Property tax is Census and the Lincoln Institute, raised where states tax rentals more. Insurance is an Insurify average scaled to the price, without flood. Mortgage rate history is Freddie Mac, through December 24, 2026. Not a quote, and not tax or investment advice.</p>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-<script src="js/taxes.js?v=13"></script>
+<script src="js/taxes.js?v=14"></script>
+<script src="js/rates.js?v=1"></script>
 <script src="js/markets.js?v=18"></script>
 <script src="js/redfin.js?v=1"></script>
-<script src="js/rental-model.js?v=18"></script>
-<script src="js/rental-race.js?v=2"></script>
+<script src="js/rental-model.js?v=19"></script>
+<script src="js/rental-race.js?v=3"></script>
 <script src="js/places.js?v=1"></script>
 <script src="js/knobs.js?v=2"></script>
-<script src="js/rental-page.js?v=50"></script>
+<script src="js/rental-page.js?v=51"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (!window.renderMathInElement) return;
