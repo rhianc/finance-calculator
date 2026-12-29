@@ -512,6 +512,18 @@ var right = RR.market(mSpec, RR.settings({ risk: Object.assign({}, RR.RISK, { un
 var typicalYear = FinanceModel.typicalReturn(0.079, 0.19) - (raceBase.investmentDrag || 0);
 near('mirrored markets average to the typical path', (Math.log(left.stock[0]) + Math.log(right.stock[0])) / 2, Math.log(1 + typicalYear), 1e-9);
 
+// Places.
+var spots = HomeMarkets.ranked();
+check('dozens of metros are ranked, once each', spots.length > 60 && spots.every(function (a, i) { return spots.findIndex(function (b) { return b.city.id === a.city.id; }) === i; }));
+check('every ranked metro has a rent, price, and tax for owners and landlords', spots.every(function (a) {
+  return a.grossYield > 0.02 && a.grossYield < 0.12 && a.yieldAnchor > 100000 && HomeMarkets.taxFor(a, false).rate > 0.2 && HomeMarkets.taxFor(a, true).rate >= HomeMarkets.taxFor(a, false).rate && HomeMarkets.taxFor(a, true).rate < 4;
+}));
+var pitt = HomeMarkets.place('PA', '38300');
+near('a cheap house is insured for what it costs to rebuild', HomeMarkets.insuranceFor(pitt, 200000), pitt.ins, 1e-9);
+check('the land is not insured', HomeMarkets.insuranceFor(HomeMarkets.place('CA', '41884'), 1200000) < 1200000 / 300000 * HomeMarkets.place('CA', '41884').ins * 0.5);
+near('upkeep is 1% of the price where land is the national share', HomeMarkets.upkeepRate({ landShare: 0.399 }), 1, 1e-9);
+near('insurance outruns inflation by what you typed', FinanceModel.monthCosts({ price: 400000, insuranceYear: 1200, inflation: 0.02, insuranceGrowth: 0.02 }, 10).insurance, 100 * Math.pow(1.02, 20), 1e-6);
+
 if (failed) {
   print(failed + ' failed');
   quit(1);

@@ -59,6 +59,8 @@
       propertyTaxRate: clamp(finite(src.propertyTaxRate, 0), 0, 0.2),
       taxGrowth: growth,
       insuranceYear: Math.max(0, finite(src.insuranceYear, 0)),
+      // How much faster than inflation premiums rise.
+      insuranceGrowth: clamp(finite(src.insuranceGrowth, 0), -0.1, 0.2),
       maintenanceRate: clamp(finite(src.maintenanceRate, 0), 0, 0.2),
       hoaMonth: Math.max(0, finite(src.hoaMonth, 0)),
       pmiRate: clamp(finite(src.pmiRate, 0), 0, 0.05),
@@ -122,7 +124,7 @@
     var growth = Math.pow(1 + spec.inflation, year);
     return {
       propertyTax: annualPropertyTax(spec, year) / 12,
-      insurance: spec.insuranceYear * growth / 12,
+      insurance: spec.insuranceYear * growth * Math.pow(1 + spec.insuranceGrowth, year) / 12,
       maintenance: spec.price * spec.maintenanceRate * growth / 12,
       hoa: spec.hoaMonth * growth,
       rent: spec.rentMonth * Math.pow(1 + spec.rentGrowth, year)

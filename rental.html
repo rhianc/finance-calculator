@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0e0e0c" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <title>Rent it out?</title>
-<link rel="stylesheet" href="css/styles.css?v=40">
+<link rel="stylesheet" href="css/styles.css?v=41">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -17,9 +17,9 @@
 <body>
 <header class="wrap">
   <nav class="pages" aria-label="Which comparison">
-    <a href="index.html?v=17">Live in it</a>
-    <a href="rental.html?v=17" aria-current="page">Rent it out</a>
-    <a href="retirement.html?v=17">Retire</a>
+    <a href="index.html?v=18">Live in it</a>
+    <a href="rental.html?v=18" aria-current="page">Rent it out</a>
+    <a href="retirement.html?v=18">Retire</a>
   </nav>
   <p class="eyebrow">Rental property</p>
   <h1>Rent it out?</h1>
@@ -374,13 +374,6 @@
             </div>
           </div>
           <div class="field">
-            <label for="maintenance">Maintenance</label>
-            <div class="control">
-              <input id="maintenance" type="number" min="0" max="5" step="0.1" value="1" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
             <label for="maint-min">Maintenance, at least</label>
             <div class="control">
               <span class="unit prefix">$</span>
@@ -482,6 +475,13 @@
             </div>
           </div>
           <div class="field">
+            <label for="maintenance">Maintenance</label>
+            <div class="control">
+              <input id="maintenance" type="number" min="0" max="5" step="0.05" value="1" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
             <label for="tax-rate">Property tax rate</label>
             <div class="control">
               <input id="tax-rate" type="number" min="0" max="5" step="0.01" value="1.10" inputmode="decimal">
@@ -565,6 +565,26 @@
       <li>One town. If your job and your homes depend on the same local economy, both can go at once, by more than this assumes.</li>
       <li>A deal that is not one. A price under market often means a problem you have not found. Pay for the inspection, and check rents against homes that actually leased.</li>
     </ul>
+  </section>
+
+  <section class="card" aria-labelledby="places-heading">
+    <h2 id="places-heading">Best and worst places to own a rental</h2>
+    <p class="section-lead" id="places-lead"></p>
+    <h3>Best</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Place</th><th scope="col">Price</th><th scope="col">Rent</th><th scope="col">Home, a year</th><th scope="col">Stocks, a year</th><th scope="col">Kelly bet</th></tr></thead>
+        <tbody id="best-body"></tbody>
+      </table>
+    </div>
+    <h3>Worst</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Place</th><th scope="col">Price</th><th scope="col">Rent</th><th scope="col">Home, a year</th><th scope="col">Stocks, a year</th><th scope="col">Kelly bet</th></tr></thead>
+        <tbody id="worst-body"></tbody>
+      </table>
+    </div>
+    <p class="hint">A place can earn a bet while returning a little less than stocks, because homes and stocks do not fall together. Cheap alone does not win: rebuilding costs, insurance, and landlord taxes do not shrink with the price. Rents and prices are Zillow's for single-family houses, November 2026. Property tax is what a new landlord pays in the main county, and is the figure most worth checking for a real address. If rents grew at the same pace everywhere, six to eight of each ten would stay on its list. A metro average hides good and bad streets. Older housing, evictions, and vacancy run higher in some of these places than the page assumes.</p>
   </section>
 
   <section class="card" aria-labelledby="ways-heading">
@@ -720,18 +740,19 @@
 </main>
 
 <footer class="wrap">
-  <p>For a rental, not a home you live in. Brackets are tax year 2026. Depreciation is 27.5 years. The loss allowance is the federal active-participation limit. Appreciation is FHFA, 1991–2026. Rent growth is BLS, 1990–2025. Land share is FHFA, 2022. Rent follows Zillow's typical rent and home value as of May 2026. Insurance is an Insurify average scaled to the price, without flood. Not a quote, and not tax or investment advice.</p>
+  <p>For a rental, not a home you live in. Brackets are tax year 2026. Depreciation is 27.5 years. The loss allowance is the federal active-participation limit. Appreciation is FHFA, 1991–2026. Rent growth is BLS, 1990–2025. Land share is FHFA, 2022. Rent and prices follow Zillow's single-family figures, November 2026. Property tax is Census and the Lincoln Institute, raised where states tax rentals more. Insurance is an Insurify average scaled to the price, without flood. Not a quote, and not tax or investment advice.</p>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script src="js/taxes.js?v=13"></script>
-<script src="js/markets.js?v=17"></script>
+<script src="js/markets.js?v=18"></script>
 <script src="js/redfin.js?v=1"></script>
 <script src="js/rental-model.js?v=18"></script>
 <script src="js/rental-race.js?v=2"></script>
+<script src="js/places.js?v=1"></script>
 <script src="js/knobs.js?v=2"></script>
-<script src="js/rental-page.js?v=49"></script>
+<script src="js/rental-page.js?v=50"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (!window.renderMathInElement) return;

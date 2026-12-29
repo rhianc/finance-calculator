@@ -806,3 +806,5 @@ tr.here td { font-weight: 650; }
 tbody.stale { opacity: 0.45; }
 #kelly-steps { margin: 0.6rem 0 0.8rem; }
 @media (max-width: 640px) { #kelly-body td, #true-body td, #bite-body td { font-size: 0.85rem; padding-left: 0.3rem; } }
+.placebtn { font: inherit; color: inherit; background: none; border: 0; padding: 0.35rem 0; margin: -0.35rem 0; text-align: left; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 0.2em; cursor: pointer; }
+.placebtn:hover { text-decoration-color: currentColor; }

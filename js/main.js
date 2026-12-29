@@ -169,17 +169,23 @@
   function applyInsurance() {
     var place = HomeMarkets.place(marketCode(), $('city').value);
     if (!place || !(place.ins > 0)) return;
-    var price = Math.max(0, readNum('home-price'));
-    setMoney('insurance', price * place.ins / HomeMarkets.DWELLING);
+    setMoney('insurance', HomeMarkets.insuranceFor(place, readNum('home-price')));
   }
 
   function applyPropertyTax() {
+    var id = $('state').value;
+    var at = HomeMarkets.place(marketCode(), $('city').value);
+    // The second California choice is what long-time owners pay, so it stays statewide.
+    var tax = at && id !== 'CA-eff' ? HomeMarkets.taxFor(at, false) : null;
     var opt = $('state').selectedOptions[0];
-    if (!opt) return;
-    var preset = opt.getAttribute('data-rate');
-    var growth = opt.getAttribute('data-growth');
-    if (preset) $('tax-rate').value = preset;
-    if (growth) $('tax-growth').value = growth;
+    var rate = tax ? tax.rate : opt && parseNum(opt.getAttribute('data-rate') || '');
+    if (rate > 0) $('tax-rate').value = rate.toFixed(2);
+    if (opt && opt.getAttribute('data-growth')) $('tax-growth').value = opt.getAttribute('data-growth');
+  }
+
+  function applyUpkeep() {
+    var at = HomeMarkets.place(marketCode(), $('city').value);
+    if (at) $('maintenance').value = HomeMarkets.upkeepRate(at).toFixed(2);
   }
 
   function syncPctFromAmt() {
@@ -204,6 +210,7 @@
       taxGrowth: $('tax-growth').value,
       insuranceYear: Math.max(0, readNum('insurance')),
       maintenanceRate: readNum('maintenance') / 100,
+      insuranceGrowth: readNum('ins-growth') / 100,
       hoaMonth: Math.max(0, readNum('hoa')),
       pmiRate: readNum('pmi-rate') / 100,
       closingCostRate: readNum('closing') / 100,
@@ -405,6 +412,78 @@
     ]);
   }
 
+  // The same buyer in another metro: its typical home, rent, taxes, insurance, and growth.
+  function inputAt(input, at) {
+    var tax = HomeMarkets.taxFor(at, false);
+    var grow = growthFor(at);
+    var price = at.yieldAnchor;
+    return Object.assign({}, input, {
+      price: price,
+      downPayment: price * (input.price > 0 ? input.downPayment / input.price : 0.2),
+      rentMonth: RentalModel.marketRent(at.grossYield, at.yieldAnchor, price),
+      propertyTaxRate: tax.rate == null ? input.propertyTaxRate : tax.rate / 100,
+      taxGrowth: tax.growth,
+      insuranceYear: HomeMarkets.insuranceFor(at, price),
+      maintenanceRate: HomeMarkets.upkeepRate(at) / 100,
+      hoaMonth: 0,
+      homeAppreciation: grow.home / 100,
+      rentGrowth: grow.rent / 100,
+      otherSalt: TaxRules.saltBill(at.code, input.filingStatus, input.income, at.city.name),
+      stateCode: at.code,
+      cityName: at.city.name
+    });
+  }
+
+  function goTo(at) {
+    $('state').value = at.code;
+    fillCities();
+    $('city').value = at.city.id;
+    setRange('home-price', Math.round(at.yieldAnchor / 5000) * 5000);
+    setRange('rent', Math.round(at.yieldAnchor * at.grossYield / 12 / 25) * 25);
+    syncDownFromPct();
+    applyAppreciation();
+    applyInsurance();
+    applyStateTax();
+    applyPropertyTax();
+    applyUpkeep();
+    refresh();
+    scheduleQuery();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  var placesTimer = 0;
+  function renderPlaces(input) {
+    clearTimeout(placesTimer);
+    ['best-body', 'worst-body'].forEach(function (id) { $(id).classList.add('stale'); });
+    var years = Math.max(1, Math.round(input.horizonYears));
+    var todo = HomeMarkets.ranked();
+    var rows = [];
+    (function next() {
+      // A few at a time, so the page stays responsive.
+      var until = Date.now() + 40;
+      while (todo.length && Date.now() < until) {
+        var at = todo.shift();
+        var here = inputAt(input, at);
+        var early = Math.min(7, years);
+        var both = HomeOdds.odds(here, [early, years]);
+        var row = both[1];
+        rows.push({ at: at, score: row.buyValue / row.rentValue, cells: [short(here.price), money(Math.round(here.rentMonth / 10) * 10), chances(both[0].ahead, '%'), chances(row.ahead, '%'), kellySays(row)] });
+      }
+      if (todo.length) {
+        placesTimer = setTimeout(next, 0);
+        return;
+      }
+      var lists = Places.split(rows);
+      Places.fill('best-body', lists.best, function (row) { goTo(row.at); });
+      Places.fill('worst-body', lists.worst, function (row) { goTo(row.at); });
+      var wins = rows.filter(function (row) { return row.score > 1.02; }).length;
+      ['early-a', 'early-b'].forEach(function (id) { $(id).textContent = 'Wins, ' + yearsText(Math.min(7, years)); });
+      ['late-a', 'late-b'].forEach(function (id) { $(id).textContent = 'Wins, ' + yearsText(years); });
+      $('places-lead').textContent = 'The typical house in each of ' + rows.length + ' metros against the typical rent there, if you stay ' + yearsText(years)
+        + ' with your income, down payment, and loan rate. Kelly says buy in ' + wins + ' of them. Pick one to load it.';
+    })();
+  }
+
   function rateText(rate) {
     var pct = rate * 100;
     var digits = Math.abs(pct * 10 - Math.round(pct * 10)) < 0.05 ? 1 : 2;
@@ -441,7 +520,7 @@
   function insuranceNote(price) {
     var place = HomeMarkets.place(marketCode(), $('city').value);
     if (!place || !(place.ins > 0)) return '';
-    var expected = price * place.ins / HomeMarkets.DWELLING;
+    var expected = HomeMarkets.insuranceFor(place, price);
     var where = place.code === 'US' ? 'the U.S.' : (place.insFrom === 'city' ? place.city.name : place.state.name);
     if (Math.abs(readNum('insurance') - expected) > 1) {
       return 'Using your premium instead of the ' + money(expected) + ' Insurify average.';
@@ -473,8 +552,9 @@
     }[input.taxGrowth];
     var stateOpt = $('state').selectedOptions[0];
     if (stateOpt && !stateOpt.getAttribute('data-rate')) {
-      $('tax-hint').textContent = 'No preset for this place. Enter the parcel rate.';
+      if (!$('city').value) $('tax-hint').textContent = 'No preset for this place. Enter the parcel rate.';
     }
+    if (!fast && $('city').value) $('tax-hint').textContent += ' Starts from what a new buyer pays in ' + cityName() + '.';
     $('cost-hint').textContent = insuranceNote(input.price);
 
     var result = FinanceModel.project(input);
@@ -580,7 +660,7 @@
 
     renderOddsTable(rows);
     clearTimeout(tipTimer);
-    tipTimer = setTimeout(function () { renderTipping(input, rows); }, 30);
+    tipTimer = setTimeout(function () { renderTipping(input, rows); renderPlaces(input); }, 30);
     renderWorked(result);
     FinanceCharts.renderCrossover(input);
   }
@@ -631,7 +711,7 @@
     { key: 'p', id: 'home-price', def: 500000 },
     { key: 'rent', id: 'rent', def: 3650 },
     { key: 'down', id: 'down-pct', def: 20 },
-    { key: 'rate', id: 'loan-rate', def: 6.5 },
+    { key: 'rate', id: 'loan-rate', def: 7.2 },
     { key: 'inc', id: 'income', def: 300000 },
     { key: 'file', id: 'filing', def: 'mfj', text: true },
     { key: 'st', id: 'state', def: 'CA', text: true },
@@ -710,10 +790,13 @@
       applyInsurance();
       applyStateTax();
       applyPropertyTax();
+      applyUpkeep();
     } else if (id === 'city') {
       applyAppreciation();
       applyInsurance();
       applyStateTax();
+      applyPropertyTax();
+      applyUpkeep();
     } else if (id === 'basis') {
       applyAppreciation();
       applyStocks();
@@ -812,6 +895,7 @@
     try { applyInsurance(); } catch (err) { console.error(err); }
     try { applyStateTax(); } catch (err) { console.error(err); }
     try { applyPropertyTax(); } catch (err) { console.error(err); }
+    try { applyUpkeep(); } catch (err) { console.error(err); }
     try { syncDownFromPct(); } catch (err) { console.error(err); }
     paintSliders();
     if (window.KnobNums) {
