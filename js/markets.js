@@ -254,7 +254,7 @@
   // owners' bills low (AR, AZ, FL, MI, NM, OK, SC), it is raised to what a new buyer pays, from the same study as
   // CITY_TAX. District of Columbia has no statewide preset.
   var TAX = {
-    CA: [{ id: 'CA', label: 'California, new purchase', rate: 1.10, growth: 'prop13' }, { id: 'CA-eff', label: 'California, statewide effective', rate: 0.71, growth: 'prop13' }],
+    CA: [{ id: 'CA', label: 'California', rate: 1.10, growth: 'prop13' }, { id: 'CA-eff', label: 'California, average bill', rate: 0.71, growth: 'prop13' }],
     AK: [{ id: 'AK', label: 'Alaska', rate: 0.94, growth: 'market' }],
     AL: [{ id: 'AL', label: 'Alabama', rate: 0.37, growth: 'market' }],
     AR: [{ id: 'AR', label: 'Arkansas', rate: 0.80, growth: 'market' }],

@@ -4,168 +4,148 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="How much of your money to put in rentals instead of stocks: the Kelly bet, the path it takes, and what could go wrong.">
+<meta name="description" content="How much of your money belongs in rental property, and how much in stocks.">
 <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e0c" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <title>Rent it out?</title>
-<link rel="stylesheet" href="css/styles.css?v=41">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="css/styles.css?v=42">
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js">
 </head>
 <body>
 <header class="wrap">
   <nav class="pages" aria-label="Which comparison">
-    <a href="index.html?v=18">Live in it</a>
-    <a href="rental.html?v=18" aria-current="page">Rent it out</a>
-    <a href="retirement.html?v=18">Retire</a>
+    <a href="index.html?v=19">Live in it</a>
+    <a href="rental.html?v=19" aria-current="page">Rent it out</a>
+    <a href="retirement.html?v=19">Retire</a>
   </nav>
-  <p class="eyebrow">Rental property</p>
   <h1>Rent it out?</h1>
-  <p class="lede">How much of your money belongs in rentals, and how much in stocks, to grow it fastest without going broke.</p>
+  <p class="lede">How much of your money belongs in rentals, and how much in stocks.</p>
 </header>
 
-<main class="wrap stack">
+<main class="wrap layout">
   <div class="stick-scope">
-  <section class="stage card" aria-label="Net worth with rentals and with stocks, year by year">
-    <p class="plot-name">Net worth, today's dollars</p>
-    <div class="race-box">
-      <canvas id="raceChart" role="img" aria-label="Net worth over time with rentals and with stocks. The table below has the numbers."></canvas>
-    </div>
-  </section>
-
-  <section class="card" aria-label="What you can move">
-    <div class="surplus" id="stat-ahead" aria-live="polite"></div>
-    <p class="fine" id="stat-line"></p>
-    <p class="fine" id="stat-warn" hidden></p>
-
-    <div class="segment" role="group" aria-label="What kind of landlord">
-      <button type="button" id="mode-passive" aria-pressed="true">Passive</button>
-      <button type="button" id="mode-operator" aria-pressed="false">Operator</button>
-    </div>
-    <p class="fine" id="mode-hint"></p>
-
-    <div class="sliders">
-      <div class="slider">
-        <div class="slider-row">
-          <label for="save-out">Extra income to invest, a month</label>
-          <span class="knob-read">
-            <input class="knob-num" id="save-out" data-for="save" data-kind="usd" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Extra income to invest each month in dollars" value="$3,000">
-          </span>
+    <section class="card stage" aria-label="Net worth with rentals and with stocks">
+      <p class="plot-name">Net worth, today's dollars</p>
+      <div class="race-box">
+        <canvas id="raceChart" role="img" aria-label="Net worth over time with rentals and with stocks"></canvas>
+      </div>
+    </section>
+    <section class="card answer" aria-label="The answer">
+      <div class="surplus" id="stat-ahead" aria-live="polite"></div>
+      <table class="vs">
+        <thead><tr><td></td><th scope="col">Rentals</th><th scope="col">Stocks</th></tr></thead>
+        <tbody id="vs-body"></tbody>
+      </table>
+      <p class="fine" id="stat-line"></p>
+      <p class="flag" id="stat-warn" hidden></p>
+    </section>
+    <section class="card controls" aria-label="What you can change">
+      <div class="segment" role="group" aria-label="What kind of landlord">
+        <button type="button" id="mode-passive" aria-pressed="true">Passive</button>
+        <button type="button" id="mode-operator" aria-pressed="false">Operator</button>
+      </div>
+      <p class="fine" id="mode-hint"></p>
+      <div class="sliders">
+        <div class="slider">
+          <div class="slider-row">
+            <label for="save-out">You invest, a month</label>
+            <span class="knob-read">
+              <input class="knob-num" id="save-out" data-for="save" data-kind="usd" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Extra income to invest each month in dollars" value="$3,000">
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="save" type="range" min="0" max="20000" step="250" value="3000">
+          </div>
         </div>
-        <div class="vrange">
-          <input id="save" type="range" min="0" max="20000" step="250" value="3000">
+        <div class="slider">
+          <div class="slider-row">
+            <label for="rent-out">Rent</label>
+            <span class="knob-read">
+              <input class="knob-num" id="rent-out" data-for="rent" data-kind="usd" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Monthly rent in dollars" value="$1,944">
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="rent" type="range" min="0" max="15000" step="25" value="1950">
+          </div>
+        </div>
+        <div class="slider">
+          <div class="slider-row">
+            <label for="home-price-out">Price</label>
+            <span class="knob-read">
+              <input class="knob-num" id="home-price-out" data-for="home-price" data-kind="k" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Home price in thousands of dollars" value="$500k">
+              <span class="knob-suffix">k</span>
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="home-price" type="range" min="100000" max="1500000" step="25000" value="500000">
+          </div>
+        </div>
+        <div class="slider">
+          <div class="slider-row">
+            <label for="down-pct-out">Down</label>
+            <span class="knob-read">
+              <input class="knob-num" id="down-pct-out" data-for="down-pct" data-kind="pct" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Down payment in percent" value="20%">
+              <span class="knob-suffix">%</span>
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="down-pct" type="range" min="0" max="100" step="1" value="20">
+          </div>
+        </div>
+        <div class="slider">
+          <div class="slider-row">
+            <label for="loan-rate-out">Rate</label>
+            <span class="knob-read">
+              <input class="knob-num" id="loan-rate-out" data-for="loan-rate" data-kind="pct" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Loan rate in percent" value="7.25%">
+              <span class="knob-suffix">%</span>
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="loan-rate" type="range" min="2" max="12" step="0.05" value="7.25">
+          </div>
         </div>
       </div>
-      <div class="slider">
-        <div class="slider-row">
-          <label for="max-homes-out">Most homes you would own</label>
-          <span class="knob-read">
-            <input class="knob-num" id="max-homes-out" data-for="max-homes" data-kind="usd" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Most homes you would own" value="20">
-          </span>
+      <div class="fields place">
+        <div class="field">
+          <label for="state">State</label>
+          <select id="state" class="bare">
+            <option value="CA" data-rate="1.10" data-growth="prop13" selected>California</option>
+          </select>
         </div>
-        <div class="vrange">
-          <input id="max-homes" type="range" min="1" max="50" step="1" value="20">
-        </div>
-      </div>
-      <div class="slider">
-        <div class="slider-row">
-          <label for="rent-out">Rent</label>
-          <span class="knob-read">
-            <input class="knob-num" id="rent-out" data-for="rent" data-kind="usd" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Monthly rent in dollars" value="$1,944">
-          </span>
-        </div>
-        <div class="vrange">
-          <input id="rent" type="range" min="0" max="15000" step="25" value="1950">
+        <div class="field">
+          <label for="city">City</label>
+          <select id="city" class="bare">
+            <option value="">Statewide</option>
+          </select>
         </div>
       </div>
-      <div class="slider">
-        <div class="slider-row">
-          <label for="loan-rate-out">Rate</label>
-          <span class="knob-read">
-            <input class="knob-num" id="loan-rate-out" data-for="loan-rate" data-kind="pct" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Loan rate in percent" value="7.25%">
-            <span class="knob-suffix">%</span>
-          </span>
-        </div>
-        <div class="vrange">
-          <input id="loan-rate" type="range" min="2" max="12" step="0.05" value="7.25">
-        </div>
-      </div>
-      <div class="slider">
-        <div class="slider-row">
-          <label for="home-price-out">Price</label>
-          <span class="knob-read">
-            <input class="knob-num" id="home-price-out" data-for="home-price" data-kind="k" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Home price in thousands of dollars" value="$500k">
-            <span class="knob-suffix">k</span>
-          </span>
-        </div>
-        <div class="vrange">
-          <input id="home-price" type="range" min="100000" max="1500000" step="25000" value="500000">
-        </div>
-      </div>
-      <div class="slider">
-        <div class="slider-row">
-          <label for="down-pct-out">Down</label>
-          <span class="knob-read">
-            <input class="knob-num" id="down-pct-out" data-for="down-pct" data-kind="pct" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Down payment in percent" value="20%">
-            <span class="knob-suffix">%</span>
-          </span>
-        </div>
-        <div class="vrange">
-          <input id="down-pct" type="range" min="0" max="100" step="1" value="20">
-        </div>
-      </div>
-    </div>
-    <p class="fine">Both sides start with the same money and add the same savings. Whatever is not in homes is in stocks. Rent starts at the local average for the price; type the real one for a home you are looking at.</p>
-    <div class="actions">
-      <button type="button" class="textbtn" id="copy-link">Copy link</button>
-      <a class="textbtn" id="redfin-link" target="_blank" rel="noopener" href="https://www.redfin.com/state/California/filter/min-price=450k,max-price=550k">See these homes on Redfin</a>
-    </div>
-
-    <div class="fields">
-      <div class="field">
-        <label for="plan">Buying plan</label>
-        <select id="plan" class="bare">
-          <option value="kelly" selected>Kelly: sized to grow fastest</option>
-          <option value="equity">All in, borrowing on equity</option>
-          <option value="save">All in, saving up for each</option>
-          <option value="one">Buy one and stop</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="start-cash">Net worth you could invest</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="start-cash" inputmode="decimal" autocomplete="off" value="150,000">
-        </div>
-      </div>
-      <details class="span-2 fold" id="operator-fold" hidden>
-        <summary>What the operator does</summary>
+      <details class="fold" id="operator-fold" hidden>
+        <summary><span>What the operator does</span></summary>
         <div class="fields">
           <div class="field">
-            <label for="op-discount">Buys under market value by</label>
+            <label for="op-discount">Buys under market by</label>
             <div class="control">
               <input id="op-discount" type="number" min="0" max="50" step="1" value="10" inputmode="decimal">
               <span class="unit">%</span>
             </div>
           </div>
           <div class="field">
-            <label for="op-rent">Rent above typical by</label>
+            <label for="op-rent">Rent above typical</label>
             <div class="control">
               <input id="op-rent" type="number" min="0" max="100" step="1" value="10" inputmode="decimal">
               <span class="unit">%</span>
             </div>
           </div>
           <div class="field">
-            <label for="op-rehab">Renovation, share of value</label>
+            <label for="op-rehab">Renovation, of value</label>
             <div class="control">
               <input id="op-rehab" type="number" min="0" max="60" step="1" value="5" inputmode="decimal">
               <span class="unit">%</span>
             </div>
           </div>
           <div class="field">
-            <label for="op-value">Value added per $1 spent</label>
+            <label for="op-value">Value per $1 spent</label>
             <div class="control">
               <span class="unit prefix">$</span>
               <input id="op-value" type="number" min="0" max="4" step="0.1" value="1" inputmode="decimal">
@@ -180,7 +160,7 @@
             </div>
           </div>
           <div class="field">
-            <label for="op-wage">What an hour is worth, after tax</label>
+            <label for="op-wage">Your hour is worth</label>
             <div class="control">
               <span class="unit prefix">$</span>
               <input id="op-wage" type="number" min="0" max="500" step="1" value="35" inputmode="decimal">
@@ -190,9 +170,76 @@
           <p class="hint span-2" id="operator-hint"></p>
         </div>
       </details>
-      <details class="span-2 fold">
-        <summary>Growing the portfolio</summary>
+      <details class="fold" id="you">
+        <summary><span>Your money</span><span class="a" id="you-a"></span></summary>
         <div class="fields">
+          <div class="field">
+            <label for="start-cash">You can invest</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="start-cash" inputmode="decimal" autocomplete="off" value="150,000">
+            </div>
+          </div>
+          <div class="field">
+            <label for="income">Income</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="income" inputmode="decimal" autocomplete="off" value="300,000">
+              <span class="unit">/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="filing">Filing</label>
+            <select id="filing" class="bare">
+              <option value="mfj" selected>Joint</option>
+              <option value="single">Single</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="living">Living costs</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="living" type="number" min="0" max="100000" step="250" value="7000" inputmode="decimal">
+              <span class="unit">/mo</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="shelter">Roth or 401(k) room</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="shelter" type="number" min="0" max="20000" step="100" value="0" inputmode="decimal">
+              <span class="unit">/mo</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="extra">Extra principal</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="extra" type="number" min="0" max="20000" step="50" value="0" inputmode="decimal">
+              <span class="unit">/mo</span>
+            </div>
+          </div>
+          <p class="hint span-2" id="income-hint"></p>
+        </div>
+      </details>
+      <details class="fold" id="grow">
+        <summary><span>How you grow</span><span class="a" id="grow-a"></span></summary>
+        <div class="fields">
+          <div class="field">
+            <label for="plan">Buying plan</label>
+            <select id="plan" class="bare">
+              <option value="kelly" selected>Kelly sized</option>
+              <option value="equity">Borrow on equity</option>
+              <option value="save">Save up for each</option>
+              <option value="one">Buy one</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="max-homes">Most homes</label>
+            <div class="control">
+              <input id="max-homes" type="number" min="1" max="50" step="1" value="20" inputmode="numeric">
+            </div>
+          </div>
           <div class="field">
             <label for="metros">Where the homes are</label>
             <select id="metros" class="bare">
@@ -201,274 +248,73 @@
             </select>
           </div>
           <div class="field">
-            <label for="equity-ltv">Borrow up to, share of value</label>
+            <label for="equity-ltv">Borrow up to</label>
             <div class="control">
               <input id="equity-ltv" type="number" min="0" max="80" step="1" value="75" inputmode="decimal">
               <span class="unit">%</span>
             </div>
           </div>
           <div class="field">
-            <label for="reserve">Bills kept in reach before buying</label>
+            <label for="reserve">Bills kept in reach</label>
             <div class="control">
               <input id="reserve" type="number" min="0" max="24" step="1" value="6" inputmode="decimal">
               <span class="unit">mo of bills</span>
             </div>
           </div>
           <div class="field">
-            <label for="lender-room">Rental losses lenders allow, share of income</label>
+            <label for="lender-room">Losses lenders allow</label>
             <div class="control">
               <input id="lender-room" type="number" min="0" max="60" step="1" value="15" inputmode="decimal">
               <span class="unit">%</span>
             </div>
           </div>
           <div class="field">
-            <label for="late-rate">Extra rate past ten homes</label>
+            <label for="late-rate">Extra rate past ten</label>
             <div class="control">
               <input id="late-rate" type="number" min="0" max="5" step="0.1" value="0.5" inputmode="decimal">
               <span class="unit">%</span>
             </div>
           </div>
           <div class="field">
-            <label for="scale-mgmt">Management fee saved at 20 homes</label>
+            <label for="scale-mgmt">Fee saved at 20</label>
             <div class="control">
               <input id="scale-mgmt" type="number" min="0" max="10" step="0.5" value="2" inputmode="decimal">
               <span class="unit">pts</span>
             </div>
           </div>
           <div class="field">
-            <label for="scale-repairs">Repairs saved at 20 homes</label>
+            <label for="scale-repairs">Repairs saved at 20</label>
             <div class="control">
               <input id="scale-repairs" type="number" min="0" max="50" step="1" value="10" inputmode="decimal">
               <span class="unit">%</span>
             </div>
           </div>
           <div class="field">
-            <label for="margin-rate">Broker margin rate</label>
+            <label for="margin-rate">Broker loan rate</label>
             <div class="control">
               <input id="margin-rate" type="number" min="0" max="20" step="0.1" value="5.3" inputmode="decimal">
               <span class="unit">%/yr</span>
             </div>
           </div>
-          <div class="field">
-            <label for="rate-drop">What if: rates fall by</label>
-            <div class="control">
-              <input id="rate-drop" type="number" min="0" max="10" step="0.25" value="2" inputmode="decimal">
-              <span class="unit">points</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="rate-year">What if: in year</label>
-            <div class="control">
-              <input id="rate-year" type="number" min="2" max="30" step="1" value="3" inputmode="numeric">
-            </div>
-          </div>
-          <div class="field">
-            <label for="extra">Extra principal, one-home figures only</label>
-            <div class="control">
-              <span class="unit prefix">$</span>
-              <input id="extra" type="number" min="0" max="20000" step="50" value="0" inputmode="decimal">
-              <span class="unit">/mo</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="living">Living costs if you lose your job</label>
-            <div class="control">
-              <span class="unit prefix">$</span>
-              <input id="living" type="number" min="0" max="100000" step="250" value="7000" inputmode="decimal">
-              <span class="unit">/mo</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="shelter">Savings that could go in a Roth or 401(k)</label>
-            <div class="control">
-              <span class="unit prefix">$</span>
-              <input id="shelter" type="number" min="0" max="20000" step="100" value="0" inputmode="decimal">
-              <span class="unit">/mo</span>
-            </div>
-          </div>
-          <p class="hint span-2">A cash-out loan pays off the old one, costs what a purchase loan costs to close, and needs a year since the last loan. Up to two homes a year. Lenders count 75% of the rent, and the losses that leaves have to fit the share of income above. Past ten homes the rent has to cover its own bill. You also never buy a home your savings could not carry. The scale savings, the ten-home premium, and the income share are assumptions.</p>
+          <details class="why span-2">
+            <summary>Where these come from</summary>
+            <p class="hint">A cash-out loan pays off the old one, costs what a purchase loan costs to close, and needs a year since the last loan. Up to two homes a year. Lenders count 75% of the rent, and the losses that leaves have to fit the share of income above.</p>
+            <p class="hint">Past ten homes the rent has to cover its own bill. You also never buy a home your savings could not carry. The scale savings, the ten-home premium, and the income share are assumptions.</p>
+          </details>
         </div>
       </details>
-      <div class="field">
-        <label for="income">Income</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="income" inputmode="decimal" autocomplete="off" value="300,000">
-          <span class="unit">/yr</span>
-        </div>
-      </div>
-      <div class="field">
-        <label for="filing">Filing</label>
-        <select id="filing" class="bare">
-          <option value="mfj" selected>Joint</option>
-          <option value="single">Single</option>
-        </select>
-      </div>
-      <div class="field span-2">
-        <label for="state">State</label>
-        <select id="state" class="bare">
-          <option value="CA" data-rate="1.10" data-growth="prop13" selected>California, new purchase</option>
-        </select>
-      </div>
-      <div class="field span-2">
-        <label for="city">City</label>
-        <select id="city" class="bare">
-          <option value="">Statewide</option>
-        </select>
-      </div>
-      <p class="hint span-2" id="income-hint"></p>
-      <p class="hint span-2" id="rent-hint"></p>
-      <div class="field">
-        <label for="basis">Growth rates</label>
-        <select id="basis" class="bare">
-          <option value="forecast" selected>Forecast</option>
-          <option value="history">Last 35 years</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="exit">At the end</label>
-        <select id="exit" class="bare">
-          <option value="sell" selected>Sell everything</option>
-          <option value="keep">Keep it all</option>
-        </select>
-      </div>
-      <div class="field span-2">
-        <label for="refi">When rates drop</label>
-        <select id="refi" class="bare">
-          <option value="auto" selected>Refinance every home it pays to</option>
-          <option value="never">Keep the loans</option>
-        </select>
-      </div>
-      <p class="hint span-2" id="refi-hint"></p>
-      <p class="hint span-2" id="basis-hint"></p>
-
-      <details class="span-2 fold">
-        <summary>Typical assumptions</summary>
+      <details class="fold" id="home">
+        <summary><span>Costs of this home</span><span class="a" id="home-a"></span></summary>
         <div class="fields">
           <div class="field">
-            <label for="stock-return">Stock return, expected, nominal</label>
-            <div class="control">
-              <input id="stock-return" type="number" min="-20" max="20" step="0.1" value="7.9" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="stock-vol">Stock volatility</label>
-            <div class="control">
-              <input id="stock-vol" type="number" min="0" max="60" step="1" value="19" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="inflation">Inflation</label>
-            <div class="control">
-              <input id="inflation" type="number" min="0" max="15" step="0.1" value="2.2" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="vacancy">Vacancy</label>
-            <div class="control">
-              <input id="vacancy" type="number" min="0" max="50" step="0.5" value="5" inputmode="decimal">
-              <span class="unit">%</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="management">Property management</label>
-            <div class="control">
-              <input id="management" type="number" min="0" max="30" step="0.5" value="8" inputmode="decimal">
-              <span class="unit">%</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="maint-min">Maintenance, at least</label>
-            <div class="control">
-              <span class="unit prefix">$</span>
-              <input id="maint-min" type="number" min="0" max="50000" step="100" value="4000" inputmode="decimal">
-              <span class="unit">/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="ins-growth">Insurance grows above inflation by</label>
-            <div class="control">
-              <input id="ins-growth" type="number" min="0" max="20" step="0.5" value="2" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="hoa">HOA</label>
-            <div class="control">
-              <input id="hoa" inputmode="decimal" autocomplete="off" value="0">
-              <span class="unit">$/mo</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="horizon">Comparison length</label>
-            <div class="control">
-              <input id="horizon" type="number" min="1" max="40" step="1" value="30" inputmode="numeric">
-              <span class="unit">yrs</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="loan-years">Term</label>
-            <div class="control">
-              <input id="loan-years" type="number" min="1" max="40" step="1" value="30" inputmode="numeric">
-              <span class="unit">yrs</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="pmi-rate">PMI rate</label>
-            <div class="control">
-              <input id="pmi-rate" type="number" min="0" max="3" step="0.05" value="0.80" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="closing">Buyer closing costs</label>
-            <div class="control">
-              <input id="closing" type="number" min="0" max="10" step="0.1" value="2" inputmode="decimal">
-              <span class="unit">%</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="selling">Cost to sell</label>
-            <div class="control">
-              <input id="selling" type="number" min="0" max="10" step="0.1" value="6" inputmode="decimal">
-              <span class="unit">%</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="land">Land share of the price</label>
-            <div class="control">
-              <input id="land" type="number" min="0" max="90" step="1" value="58" inputmode="decimal">
-              <span class="unit">%</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="drag">Investment tax drag</label>
-            <div class="control">
-              <input id="drag" type="number" min="0" max="10" step="0.1" value="0.4" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <p class="hint span-2">The maintenance floor is what Invitation Homes, a large landlord, spent per home across about 77,000 houses in the last four quarters ($3,992, repairs, turnover, and recurring replacements). Approved home insurance rates rose 46% from 2020 to 2025 against 26% inflation (LendingTree), close to 3 points a year faster. Vacancy is rent you don't collect. Management is a share of the rent you do. The building, not the land, depreciates over 27.5 years. Drag is the tax on dividends each year, about 0.4% for an index fund at a high California rate.</p>
-          <p class="hint span-2" id="land-hint"></p>
-          <p class="hint span-2" id="stock-hint">7.9% is the building-block forecast: dividends plus real earnings growth, valuations held flat, plus expected inflation. A typical path compounds below the expected return.</p>
-        </div>
-      </details>
-
-      <details class="span-2 fold">
-        <summary>Follows your choices</summary>
-        <div class="fields">
-          <div class="field">
-            <label for="home-app">Home appreciation, nominal</label>
+            <label for="home-app">Home growth</label>
             <div class="control">
               <input id="home-app" type="number" min="-10" max="20" step="0.01" value="4.14" inputmode="decimal">
               <span class="unit">%/yr</span>
             </div>
           </div>
           <div class="field">
-            <label for="rent-growth">Rent growth, nominal</label>
+            <label for="rent-growth">Rent growth</label>
             <div class="control">
               <input id="rent-growth" type="number" min="-10" max="20" step="0.01" value="4.14" inputmode="decimal">
               <span class="unit">%/yr</span>
@@ -489,292 +335,491 @@
             </div>
           </div>
           <div class="field">
-            <label for="tax-rate">Property tax rate</label>
+            <label for="maint-min">Maintenance, at least</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="maint-min" type="number" min="0" max="50000" step="100" value="4000" inputmode="decimal">
+              <span class="unit">/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="vacancy">Vacancy</label>
+            <div class="control">
+              <input id="vacancy" type="number" min="0" max="50" step="0.5" value="5" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="management">Manager fee</label>
+            <div class="control">
+              <input id="management" type="number" min="0" max="30" step="0.5" value="8" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="hoa">HOA</label>
+            <div class="control">
+              <input id="hoa" inputmode="decimal" autocomplete="off" value="0">
+              <span class="unit">$/mo</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="tax-rate">Property tax</label>
             <div class="control">
               <input id="tax-rate" type="number" min="0" max="5" step="0.01" value="1.10" inputmode="decimal">
               <span class="unit">%/yr</span>
             </div>
           </div>
           <div class="field">
-            <label for="tax-growth">How the tax bill grows</label>
+            <label for="tax-growth">Tax bill grows</label>
             <select id="tax-growth" class="bare">
-              <option value="prop13" selected>California cap, 2% a year</option>
-              <option value="market">With the home's value</option>
+              <option value="prop13" selected>2% cap</option>
+              <option value="market">With value</option>
               <option value="inflation">With inflation</option>
             </select>
           </div>
           <div class="field">
-            <label for="down-amt">Down payment amount</label>
+            <label for="land">Land share</label>
+            <div class="control">
+              <input id="land" type="number" min="0" max="90" step="1" value="58" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="down-amt">Down payment</label>
             <div class="control">
               <span class="unit prefix">$</span>
               <input id="down-amt" inputmode="decimal" autocomplete="off" value="100,000">
             </div>
           </div>
-          <p class="hint span-2" id="app-hint"></p>
-          <p class="hint span-2" id="rent-growth-hint"></p>
-          <p class="hint span-2" id="tax-hint"></p>
-          <p class="hint span-2" id="cost-hint"></p>
-          <p class="hint span-2">Filled in from the place and the price. A change here sticks until you change one of those.</p>
+          <p class="hint span-2">Filled in for the place and price. A change sticks until you change one of those.</p>
+          <details class="why span-2">
+            <summary>Where these come from</summary>
+            <p class="hint" id="rent-hint"></p>
+            <p class="hint" id="app-hint"></p>
+            <p class="hint" id="rent-growth-hint"></p>
+            <p class="hint" id="tax-hint"></p>
+            <p class="hint" id="cost-hint"></p>
+            <p class="hint" id="land-hint"></p>
+          </details>
         </div>
       </details>
-    </div>
-  </section>
+      <details class="fold" id="assume">
+        <summary><span>Assumptions</span><span class="a" id="assume-a"></span></summary>
+        <div class="fields">
+          <div class="field">
+            <label for="basis">Growth rates</label>
+            <select id="basis" class="bare">
+              <option value="forecast" selected>Forecast</option>
+              <option value="history">Last 35 years</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="exit">At the end</label>
+            <select id="exit" class="bare">
+              <option value="sell" selected>Sell</option>
+              <option value="keep">Keep</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="refi">When rates drop</label>
+            <select id="refi" class="bare">
+              <option value="auto" selected>Refinance</option>
+              <option value="never">Keep the loan</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="horizon">Years to compare</label>
+            <div class="control">
+              <input id="horizon" type="number" min="1" max="40" step="1" value="30" inputmode="numeric">
+              <span class="unit">yrs</span>
+            </div>
+          </div>
+          <p class="hint span-2" id="basis-hint"></p>
+          <p class="hint span-2" id="refi-hint"></p>
+          <div class="field">
+            <label for="stock-return">Stock return</label>
+            <div class="control">
+              <input id="stock-return" type="number" min="-20" max="20" step="0.1" value="7.9" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="stock-vol">Stock swings</label>
+            <div class="control">
+              <input id="stock-vol" type="number" min="0" max="60" step="1" value="19" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="inflation">Inflation</label>
+            <div class="control">
+              <input id="inflation" type="number" min="0" max="15" step="0.1" value="2.2" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="drag">Tax on dividends</label>
+            <div class="control">
+              <input id="drag" type="number" min="0" max="10" step="0.1" value="0.4" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ins-growth">Insurance, over inflation</label>
+            <div class="control">
+              <input id="ins-growth" type="number" min="0" max="20" step="0.5" value="2" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="loan-years">Loan length</label>
+            <div class="control">
+              <input id="loan-years" type="number" min="1" max="40" step="1" value="30" inputmode="numeric">
+              <span class="unit">yrs</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="pmi-rate">PMI</label>
+            <div class="control">
+              <input id="pmi-rate" type="number" min="0" max="3" step="0.05" value="0.80" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="closing">Closing costs</label>
+            <div class="control">
+              <input id="closing" type="number" min="0" max="10" step="0.1" value="2" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="selling">Cost to sell</label>
+            <div class="control">
+              <input id="selling" type="number" min="0" max="10" step="0.1" value="6" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <details class="why span-2">
+            <summary>Where these come from</summary>
+            <p class="hint" id="stock-hint"></p>
+            <p class="hint">The maintenance floor is what Invitation Homes, a large landlord, spent per home across about 77,000 houses in the last four quarters ($3,992, repairs, turnover, and recurring replacements). Approved home insurance rates rose 46% from 2020 to 2025 against 26% inflation (LendingTree), close to 3 points a year faster.</p>
+            <p class="hint">Vacancy is rent you don't collect. Management is a share of the rent you do. The building, not the land, depreciates over 27.5 years. Drag is the tax on dividends each year, about 0.4% for an index fund at a high California rate.</p>
+          </details>
+        </div>
+      </details>
+      <div class="actions">
+        <button type="button" class="textbtn" id="copy-link">Copy link</button>
+        <a class="textbtn" id="redfin-link" target="_blank" rel="noopener" href="https://www.redfin.com/state/California/filter/min-price=450k,max-price=550k">See homes on Redfin</a>
+      </div>
+    </section>
   </div>
+  <div class="rows-col">
+    <section class="card rows">
+      <h2>Before you decide</h2>
+      <details class="row" id="kelly">
+        <summary><span class="q">How much to bet?</span><span class="a" id="kelly-a"></span></summary>
+        <div class="row-body">
+          <ul class="left-out" id="kelly-steps"></ul>
+          <div class="chart-box tall">
+            <canvas id="kellyChart" role="img" aria-label="Kelly value at each bet size, against staying in stocks"></canvas>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Bet</th><th scope="col">Best financing</th><th scope="col">Homes</th><th scope="col">Kelly value</th><th scope="col">Beats stocks</th><th scope="col">Forced to sell</th></tr></thead>
+              <tbody id="kelly-body"></tbody>
+            </table>
+          </div>
+          <p class="hint">Kelly picks the size that grows money fastest over the long run without going broke. Kelly value is the sure amount worth as much as the whole spread of outcomes.</p>
+          <p class="hint" id="kelly-note"></p>
+        </div>
+      </details>
+      <details class="row" id="true">
+        <summary><span class="q">What flips the answer?</span><span class="a" id="true-a">Price, rent, rate</span></summary>
+        <div class="row-body">
+          <p class="fine" id="true-lead"></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">If only this changed</th><th scope="col">Now</th><th scope="col">Rentals win from</th></tr></thead>
+              <tbody id="true-body"></tbody>
+            </table>
+          </div>
+          <p class="hint">The first row is your walk-away price. Above it, stocks are the better bet.</p>
+        </div>
+      </details>
+      <details class="row" id="bite">
+        <summary><span class="q">What could go wrong?</span><span class="a" id="bite-a">13 bad turns</span></summary>
+        <div class="row-body">
+          <p class="fine" id="bite-lead"></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">What happens</th><th scope="col">Against stocks</th><th scope="col">Forced to sell</th></tr></thead>
+              <tbody id="bite-body"></tbody>
+            </table>
+          </div>
+          <div class="fields inline">
+            <div class="field">
+              <label for="rate-drop">Rates fall by</label>
+              <div class="control">
+                <input id="rate-drop" type="number" min="0" max="10" step="0.25" value="2" inputmode="decimal">
+                <span class="unit">points</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="rate-year">In year</label>
+              <div class="control">
+                <input id="rate-year" type="number" min="2" max="30" step="1" value="3" inputmode="numeric">
+              </div>
+            </div>
+          </div>
+          <p class="hint" id="bite-note"></p>
+        </div>
+      </details>
+      <details class="row" id="edge">
+        <summary><span class="q">What gives you an edge?</span><span class="a" id="edge-a">10 changes</span></summary>
+        <div class="row-body">
+          <p class="fine">Start as a passive owner paying full price, then change one thing.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Change</th><th scope="col">Kelly bet</th><th scope="col">Against stocks</th></tr></thead>
+              <tbody id="edge-body"></tbody>
+            </table>
+          </div>
+          <p class="hint" id="rate-note"></p>
+        </div>
+      </details>
+      <details class="row" id="ways">
+        <summary><span class="q">Other ways to invest it</span><span class="a" id="ways-a"></span></summary>
+        <div class="row-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">After all years</th><th scope="col">Bad</th><th scope="col">Typical</th><th scope="col">Good</th><th scope="col">Kelly value</th><th scope="col">Beats stocks</th></tr></thead>
+              <tbody id="ways-body"></tbody>
+            </table>
+          </div>
+          <p class="hint">Net worth in today's dollars, after tax. Bad and good are the worst and best 1 in 10 markets.</p>
+          <p class="hint" id="ways-debt"></p>
+        </div>
+      </details>
+    </section>
+    <section class="card rows">
+      <h2>The homes</h2>
+      <details class="row" id="month">
+        <summary><span class="q">One home, this month</span><span class="a" id="month-a"></span></summary>
+        <div class="row-body">
+          <p class="sub" id="res-sub"></p>
+          <div class="stack-bar" id="cost-bar" aria-hidden="true"></div>
+          <div class="breakdown" id="breakdown"></div>
+          <div class="meta">
+            <div><div class="k">Cap rate</div><div class="v" id="res-cap">—</div></div>
+            <div><div class="k">Cash-on-cash</div><div class="v" id="res-coc">—</div></div>
+            <div><div class="k">Break-even rent</div><div class="v" id="res-even">—</div></div>
+            <div><div class="k">Loan</div><div class="v" id="res-loan">—</div></div>
+            <div><div class="k">Interest, in all</div><div class="v" id="res-interest">—</div></div>
+            <div><div class="k">Depreciation</div><div class="v" id="res-dep">—</div></div>
+            <div><div class="k">PMI</div><div class="v" id="res-pmi">—</div></div>
+          </div>
+          <p class="fine" id="metric-note"></p>
+          <p class="hint">Cap rate is a year of rent after expenses, over the price. Cash-on-cash is what is left after the loan, over the cash you put in. Both are before income tax.</p>
+          <p class="hint" id="res-note"></p>
+        </div>
+      </details>
+      <details class="row" id="years">
+        <summary><span class="q">Your homes by year</span><span class="a" id="years-a"></span></summary>
+        <div class="row-body">
+          <p class="fine" id="path-plan"></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Year</th><th scope="col">Homes</th><th scope="col">Worth</th><th scope="col">Owed</th><th scope="col">Net worth</th><th scope="col">Stocks</th><th scope="col">Beats stocks</th></tr></thead>
+              <tbody id="year-body"></tbody>
+            </table>
+          </div>
+          <p class="hint">Each column is its own middle value, so they do not add up exactly.</p>
+          <p class="hint" id="lever-note"></p>
+        </div>
+      </details>
+      <details class="row" id="map">
+        <summary><span class="q">One home, by price and year</span><span class="a" id="map-a"></span></summary>
+        <div class="row-body">
+          <div id="crossoverChart" class="crossover" role="img" aria-label="Map of one rental against stocks by price and year"></div>
+          <p class="hint">One home against the same cash in stocks, on a typical path. <span id="stat-note"></span></p>
+        </div>
+      </details>
+    </section>
+    <section class="card rows">
+      <h2>Look further</h2>
+      <details class="row" id="places">
+        <summary><span class="q">Best and worst places</span><span class="a" id="places-a">78 cities</span></summary>
+        <div class="row-body">
+          <p class="fine" id="places-lead"></p>
+          <h3>Best</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Place</th><th scope="col">Price</th><th scope="col">Rent</th><th scope="col">Home</th><th scope="col">Stocks</th><th scope="col">Kelly bet</th></tr></thead>
+              <tbody id="best-body"></tbody>
+            </table>
+          </div>
+          <h3>Worst</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Place</th><th scope="col">Price</th><th scope="col">Rent</th><th scope="col">Home</th><th scope="col">Stocks</th><th scope="col">Kelly bet</th></tr></thead>
+              <tbody id="worst-body"></tbody>
+            </table>
+          </div>
+          <p class="hint">Yearly returns for one typical house, from Zillow, November 2026. An average hides good and bad streets. Evictions and vacancy run higher in some of these places than assumed here.</p>
+        </div>
+      </details>
+      <details class="row" id="checks">
+        <summary><span class="q">Before you buy</span><span class="a" id="checks-a">9 checks</span></summary>
+        <div class="row-body">
+          <ul class="left-out">
+            <li><strong>Easy wins first.</strong> An employer 401(k) match and paying off a credit card beat both sides of this page.</li>
+            <li><strong>The loan.</strong> Look for a balloon, a rate that resets, a prepayment penalty, and a personal guarantee.</li>
+            <li><strong>The deal.</strong> A price under market often hides a problem. Pay for the inspection, and check rents against homes that leased.</li>
+            <li><strong>Lawsuits.</strong> An injury can cost more than a landlord policy pays. Price an umbrella policy.</li>
+            <li><strong>Insurance.</strong> It can be cancelled, and it is thin in flood, quake, and fire areas.</li>
+            <li><strong>Owing more.</strong> In many states a lender can come after you for what a foreclosure does not cover.</li>
+            <li><strong>Rules.</strong> Rent caps, eviction freezes, and tax rules change.</li>
+            <li><strong>Getting out.</strong> Stocks sell in a day. A house takes months.</li>
+            <li><strong>One town.</strong> Your job and your homes can go at once.</li>
+          </ul>
+        </div>
+      </details>
+      <details class="row" id="formulas">
+        <summary><span class="q">How this works</span><span class="a" id="formulas-a"></span></summary>
+        <div class="row-body">
+          <details class="topic">
+            <summary>The race</summary>
+                  <p>Both people start with the same cash and add the same savings every month, rising with inflation. One buys stocks. The other holds stocks until there is enough for a down payment, closing, any renovation, and the cash kept back, then buys.</p>
+            <p>Rent, bills, repairs, and tax run through the same account. If it runs dry, a home is sold, the one with the most equity first.</p>
+            <p>When borrowing on equity, homes are refinanced up to the share of value you set if that is enough to buy the next one.</p>
+                  <p>300 simulated markets, the same ones for every plan. The part of home prices every metro shares moved 7.2% a year and a metro's own part 4.6% (Case-Shiller, 19 metros, 1991 to 2026); the shared part had a 0.38 correlation with stocks.</p>
+            <p>A year-to-year carryover of 0.35 makes the ten-year swing match. A single house adds 10% of luck at resale however long it is held, the pattern Giacoletti found (Review of Financial Studies, 2021).</p>
+            <p>Tenants leave one year in three, and one year in ten brings a big repair; both average to your vacancy and maintenance rates. Rents drift 1.5% a year around their trend. Those last three are assumptions.</p>
+                  <p>Trouble comes in clusters. You lose your job for six months in 3% of years, 12% when stocks fall 15% or homes 5%: savings stop and living costs come out, on both sides.</p>
+            <p>Lenders make no new loans in the year after homes fall 5%. One home in 33 a year has an eviction, costing four months of rent and $5,000.</p>
+            <p>Forecasts can be wrong too, so each market draws its own long-run averages: stocks 1.5 points a year around the forecast, homes and rents 0.75. The rates are assumptions.</p>
 
-  <section class="card" aria-labelledby="kelly-heading">
-    <h2 id="kelly-heading">How much to bet</h2>
-    <p class="section-lead">Kelly's rule: pick the bet that makes average log wealth largest. That grows money fastest over the long run, and it punishes going broke more than it rewards getting rich. The bet here is dollars of property per dollar of net worth.</p>
-    <div class="chart-box tall">
-      <canvas id="kellyChart" role="img" aria-label="Kelly value at each bet size, against staying in stocks. The table has the numbers."></canvas>
-    </div>
-    <ul class="left-out" id="kelly-steps"></ul>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Bet</th><th scope="col">Best financing</th><th scope="col">Homes</th><th scope="col">Kelly value</th><th scope="col">Beats stocks</th><th scope="col">Forced to sell</th></tr></thead>
-        <tbody id="kelly-body"></tbody>
-        <caption>Kelly value is the sure amount worth as much as the whole spread of outcomes, in today's dollars after tax.</caption>
-      </table>
-    </div>
-    <p class="hint" id="kelly-note"></p>
-  </section>
+      
+          </details>
+          <details class="topic">
+            <summary>Rates and refinancing</summary>
+                  <p>The mortgage rate starts at yours and wanders. A typical year moves it about 0.75 points and five years about 1.5, close to Freddie Mac's yearly averages from 1990 to 2026 (0.72 and 1.6).</p>
+            <p>It is as likely to rise as to fall, though rates mostly fell over those years. Each home you buy gets that year's rate.</p>
+            <p>Once a year, every loan is refinanced into a new one of the same length if three years of lower interest cover the closing cost, the loan is at or under 75% of the home's value, you have the cash and a job, and lenders are lending.</p>
+            <p>No link between rates and stocks or home prices is assumed.</p>
 
-  <section class="card" aria-labelledby="true-heading">
-    <h2 id="true-heading">What has to be true</h2>
-    <p class="section-lead" id="true-lead"></p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">If only this changed</th><th scope="col">Now</th><th scope="col">Rentals win from</th></tr></thead>
-        <tbody id="true-body"></tbody>
-      </table>
-    </div>
-    <p class="hint">Rentals win when their Kelly value is 2% over staying in stocks. Use the first row as a walk-away price: pay more than that and stocks are the better bet.</p>
-  </section>
+      
+          </details>
+          <details class="topic">
+            <summary>The bet</summary>
+                  <p>\(W\) is what you are worth at the end, after tax and inflation, never less than a year of living costs. The bet \(f\) is property over net worth: you buy another home only if that leaves you at or under \(f\).</p>
+            <p>The markets come in 150 mirrored pairs, which cancels most of the luck of the draw.</p>
+            <p>The live-in page uses a formula instead; here homes are bought and force-sold along the way, and a formula missed by up to 10% on the biggest bets.</p>
+            <p>Each size is tried with 20%, 30%, and 50% down, saving up or borrowing on equity. The pick is the smallest bet within 2% of the best.</p>
+                  <div class="math">\[ \text{Kelly value} = e^{\,\mathrm{E}[\ln W(f)]} \]</div>
+                  <p>Stocks with borrowed money start at two dollars of stock for each dollar of your own, the most a broker may lend at purchase, and borrow again each January as they grow. When your share falls under 30% the broker sells.</p>
+            <p>The 5.3% margin rate is Interactive Brokers' in December 2026; Schwab and Fidelity were near 10.6%. Tax on those forced sales is left out, which flatters it.</p>
+                  <p>An operator's hours are charged to the rentals at the pay you set. The 10% default discount is about what investors paid under individual buyers in Miami-Dade (9.5%, Wisconsin School of Business).</p>
 
-  <section class="card" aria-labelledby="bite-heading">
-    <h2 id="bite-heading">What could bite you</h2>
-    <p class="section-lead" id="bite-lead"></p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">What happens</th><th scope="col">Kelly value against stocks</th><th scope="col">Forced to sell a home</th></tr></thead>
-        <tbody id="bite-body"></tbody>
-      </table>
-    </div>
-    <p class="hint" id="bite-note"></p>
-    <h3>Not in the numbers</h3>
-    <ul class="left-out">
-      <li>Cheaper wins first. An employer 401(k) match and paying off a credit card beat both sides of this page.</li>
-      <li>Loans that are not plain 30-year fixed. Some investor and commercial loans come due in 5 to 10 years or reset their rate, and then the bank can force you out at the worst time. Read for a balloon, a prepayment penalty, and a personal guarantee.</li>
-      <li>Owing more than you lose. In many states a lender can come after you for what a foreclosure sale does not cover.</li>
-      <li>Being sued. An injury on the property can cost more than the landlord policy pays, so price an umbrella policy.</li>
-      <li>A policy that is cancelled, or a flood, quake, or fire area where cover is thin.</li>
-      <li>New rent caps, eviction freezes, special assessments, and tax rules that change.</li>
-      <li>Not being able to sell when you want to. Stocks take a day. A house takes months, and a divorce, a move, or an illness does not wait.</li>
-      <li>One town. If your job and your homes depend on the same local economy, both can go at once, by more than this assumes.</li>
-      <li>A deal that is not one. A price under market often means a problem you have not found. Pay for the inspection, and check rents against homes that actually leased.</li>
-    </ul>
-  </section>
+      
+          </details>
+          <details class="topic">
+            <summary>One home</summary>
+            <p>Once a month. The mortgage rate is divided by 12. Appreciation, rent growth, and the stock return are effective annual rates. Figures on the chart are after inflation.</p>
+            <p>\(\mu\) is the expected stock return, \(\sigma\) its volatility, and \(d\) the drag. Wealth multiplies, so a typical path compounds below \(\mu\), and the chart follows that path. Home appreciation is already a compound rate, from FHFA's index.</p>
+            <div class="math">\[ s = (1+\mu)\,e^{-\sigma^2/2} - 1,\qquad r_s = (1+s-d)^{1/12}-1 \]</div>
+          </details>
+          <details class="topic">
+            <summary>Loan</summary>
+            <p>\(P\) is the amount borrowed, \(r\) the monthly rate, \(N\) the number of payments.</p>
+            <div class="math">\[
+              M = P \dfrac{r(1+r)^{N}}{(1+r)^{N}-1}
+            \]</div>
+          </details>
+          <details class="topic">
+            <summary>Cash flow</summary>
+                  <p>Collected rent is the asking rent times \(1-v\), where \(v\) is vacancy. The asking rent starts from the local gross yield and moves with price to the power of 0.85. Management is a share of collected rent.</p>
+            <p>Depreciation is the building basis divided by 27.5 years. The building is the price plus closing costs, less the land.</p>
+            <p>Land share starts at FHFA's estimate for the place (Working Paper 19-01, 2022): 58% across California, 68% in Los Angeles and San Jose, 30% in Texas. A 20% rule of thumb would more than double a California landlord's write-off.</p>
+            <p>Depreciation does not leave the bank, but it does change the tax.</p>
+                  <div class="math">\[
+                    \mathrm{CF} = \text{collected} - \text{operating costs} - M - \text{income tax}
+                  \]</div>
+                  <p>Income tax is federal, state, and the 3.8% net investment income tax on profit. A loss offsets wages only up to the $25,000 allowance, which phases out from $100,000 to $150,000 of income. The rest waits until you sell.</p>
+            <p>Your income and the brackets rise with inflation. The allowance and the 3.8% tax's threshold are fixed dollars in the law, so they do not. There is no primary-residence exclusion.</p>
 
-  <section class="card" aria-labelledby="places-heading">
-    <h2 id="places-heading">Best and worst places to own a rental</h2>
-    <p class="section-lead" id="places-lead"></p>
-    <h3>Best</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Place</th><th scope="col">Price</th><th scope="col">Rent</th><th scope="col">Home, a year</th><th scope="col">Stocks, a year</th><th scope="col">Kelly bet</th></tr></thead>
-        <tbody id="best-body"></tbody>
-      </table>
-    </div>
-    <h3>Worst</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Place</th><th scope="col">Price</th><th scope="col">Rent</th><th scope="col">Home, a year</th><th scope="col">Stocks, a year</th><th scope="col">Kelly bet</th></tr></thead>
-        <tbody id="worst-body"></tbody>
-      </table>
-    </div>
-    <p class="hint">A place can earn a bet while returning a little less than stocks, because homes and stocks do not fall together. Cheap alone does not win: rebuilding costs, insurance, and landlord taxes do not shrink with the price. Rents and prices are Zillow's for single-family houses, November 2026. Property tax is what a new landlord pays in the main county, and is the figure most worth checking for a real address. If rents grew at the same pace everywhere, six to eight of each ten would stay on its list. A metro average hides good and bad streets. Older housing, evictions, and vacancy run higher in some of these places than the page assumes.</p>
-  </section>
+      
+          </details>
+          <details class="topic">
+            <summary>The two accounts</summary>
+            <p>\(S\) starts as the down payment plus closing costs. Negative cash flow is added to \(S\). Positive cash flow is added to \(T\), invested beside the house. Both earn \(r_s\). What went into each is its cost basis.</p>
+            <div class="math">\[
+              S_t = S_{t-1}(1+r_s) + \max(0,-\mathrm{CF}_t)
+            \]</div>
+            <div class="math">\[
+              T_t = T_{t-1}(1+r_s) + \max(0,\mathrm{CF}_t)
+            \]</div>
+          </details>
+          <details class="topic">
+            <summary>Growth rates</summary>
+                  <p><em>Forecast</em> grows the home and its rent at inflation plus how much the area's rents beat inflation from 1990 to 2025 (BLS CPI rent of primary residence), so the yield holds, and stocks at 7.9% expected with 19% volatility, which compounds at 6.0%: the building-block forecast (dividend yield plus real earnings growth, valuations held flat, plus the bond market's 2.2% expected inflation).</p>
+            <p><em>Last 35 years</em> uses each one's own history: FHFA home prices from 1991, the BLS rent index from 1990, and the S&amp;P 500's 1991–2025 average of 12.6%, which compounds at its actual 11.1%.</p>
+            <p>Either way, the rental and the stocks are on the same footing.</p>
 
-  <section class="card" aria-labelledby="ways-heading">
-    <h2 id="ways-heading">Six ways to use the same money</h2>
-    <p class="section-lead" id="ways-lead"></p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">After all years</th><th scope="col">Bad</th><th scope="col">Typical</th><th scope="col">Good</th><th scope="col">Kelly value</th><th scope="col">Beats stocks</th></tr></thead>
-        <tbody id="ways-body"></tbody>
-        <caption>Net worth in today's dollars, after tax. Bad is the worst 1 in 10 markets, good the best 1 in 10.</caption>
-      </table>
-    </div>
-    <p class="hint" id="ways-debt"></p>
-  </section>
+      
+          </details>
+          <details class="topic">
+            <summary>If you sold that month</summary>
+                  <p>This is <em>Sell everything</em>. <em>Keep it all</em> sells nothing: the rental is the home's market value less the loan plus \(T\), and the stock line is \(S\), with no selling costs, recapture, or tax. That is closer to holding until a step-up at death. Losses still suspended at the end are left unused.</p>
+                  <div class="math">\[
+                    \mathrm{Gain} = \max\left(0,\ H(1-c_s) - (\mathrm{basis} - \mathrm{depreciation})\right)
+                  \]</div>
+                  <p>Depreciation taken so far is unrecaptured section 1250 gain. It is stacked on your wages and taxed at those rates, but never above 25%. The rest of the gain is long-term after more than a year and stacks on top.</p>
+            <p>A sale within the first year is all ordinary income. Losses that were suspended become an ordinary deduction when you sell (section 469(g)), so they come off your wages first, at your top rate, not off the gain.</p>
+            <p>The 3.8% net investment income tax applies to the gain less those losses.</p>
+                  <p>Both stock accounts are sold the same month, and their gains above basis are taxed too. \(T\)'s gain stacks on top of the rental gain, and \(S\)'s gain stacks on wages alone. A loss is not credited.</p>
+            <p>What you keep is the sale price after selling costs, minus the loan and the tax, plus \(T\) after its tax. The stock line is \(S\) after its tax.</p>
 
-  <section class="card" aria-labelledby="grow-heading">
-    <h2 id="grow-heading">The path</h2>
-    <p class="section-lead"><span id="path-plan"></span> The typical market, year by year. Each column is its own middle value, so they do not add up exactly.</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Year</th><th scope="col">Homes</th><th scope="col">Worth</th><th scope="col">Owed</th><th scope="col">Net worth</th><th scope="col">Stocks</th><th scope="col">Beats stocks</th></tr></thead>
-        <tbody id="year-body"></tbody>
-      </table>
-    </div>
-    <p class="hint" id="lever-note"></p>
-  </section>
-
-  <section class="card" aria-labelledby="edge-heading">
-    <h2 id="edge-heading">Where an edge comes from</h2>
-    <p class="section-lead">Kelly bets nothing without an edge. Start from a passive owner paying full price, then change one thing at a time.</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Change</th><th scope="col">Kelly bet</th><th scope="col">Kelly value against stocks</th></tr></thead>
-        <tbody id="edge-body"></tbody>
-      </table>
-    </div>
-    <p class="hint" id="rate-note"></p>
-  </section>
-
-  <section class="card" aria-labelledby="pay-heading">
-    <h2 id="pay-heading">One home, this month</h2>
-    <p class="big" id="res-total">—</p>
-    <p class="sub" id="res-sub">Cash flow after the mortgage and expenses.</p>
-    <div class="breakdown" id="breakdown"></div>
-    <div class="chart-box" aria-hidden="true">
-      <canvas id="pieChart"></canvas>
-    </div>
-    <div class="meta">
-      <div>
-        <div class="k">Cap rate</div>
-        <div class="v" id="res-cap">—</div>
-      </div>
-      <div>
-        <div class="k">Cash-on-cash return</div>
-        <div class="v" id="res-coc">—</div>
-      </div>
-      <div>
-        <div class="k">Rent to break even</div>
-        <div class="v" id="res-even">—</div>
-      </div>
-      <div>
-        <div class="k">Loan amount</div>
-        <div class="v" id="res-loan">—</div>
-      </div>
-      <div>
-        <div class="k">Interest over the comparison</div>
-        <div class="v" id="res-interest">—</div>
-      </div>
-      <div>
-        <div class="k">Depreciation, first year</div>
-        <div class="v" id="res-dep">—</div>
-      </div>
-      <div>
-        <div class="k">PMI</div>
-        <div class="v" id="res-pmi">—</div>
-      </div>
-    </div>
-    <p class="hint" id="metric-note"></p>
-    <p class="hint" id="res-note"></p>
-  </section>
-
-  <section class="card" aria-labelledby="path-heading">
-    <h2 id="path-heading">One home, by price and year</h2>
-    <p class="section-lead">Where a single rental beats the same cash in stocks, on one typical path. Green is the rental ahead.</p>
-    <div id="crossoverChart" class="crossover" role="img" aria-label="Crossover map of a rental versus stocks by purchase price and year"></div>
-    <p class="fine" id="stat-note" hidden></p>
-  </section>
-
-  <section class="card" aria-labelledby="math-heading">
-    <details class="sheet" id="formulas">
-      <summary id="math-heading">How the comparison works</summary>
-      <h3>The race</h3>
-      <p>Both people start with the same cash and add the same savings every month, rising with inflation. One buys stocks. The other holds stocks until there is enough for a down payment, closing, any renovation, and the cash kept back, then buys. Rent, bills, repairs, and tax run through the same account. If it runs dry, a home is sold, the one with the most equity first. When borrowing on equity, homes are refinanced up to the share of value you set if that is enough to buy the next one.</p>
-      <p>300 simulated markets, the same ones for every plan. The part of home prices every metro shares moved 7.2% a year and a metro's own part 4.6% (Case-Shiller, 19 metros, 1991 to 2026); the shared part had a 0.38 correlation with stocks. A year-to-year carryover of 0.35 makes the ten-year swing match. A single house adds 10% of luck at resale however long it is held, the pattern Giacoletti found (Review of Financial Studies, 2021). Tenants leave one year in three, and one year in ten brings a big repair; both average to your vacancy and maintenance rates. Rents drift 1.5% a year around their trend. Those last three are assumptions.</p>
-      <p>Trouble comes in clusters. You lose your job for six months in 3% of years, 12% when stocks fall 15% or homes 5%: savings stop and living costs come out, on both sides. Lenders make no new loans in the year after homes fall 5%. One home in 33 a year has an eviction, costing four months of rent and $5,000. Forecasts can be wrong too, so each market draws its own long-run averages: stocks 1.5 points a year around the forecast, homes and rents 0.75. The rates are assumptions.</p>
-
-      <h3>Rates and refinancing</h3>
-      <p>The mortgage rate starts at yours and wanders. A typical year moves it about 0.75 points and five years about 1.5, close to Freddie Mac's yearly averages from 1990 to 2026 (0.72 and 1.6). It is as likely to rise as to fall, though rates mostly fell over those years. Each home you buy gets that year's rate. Once a year, every loan is refinanced into a new one of the same length if three years of lower interest cover the closing cost, the loan is at or under 75% of the home's value, you have the cash and a job, and lenders are lending. No link between rates and stocks or home prices is assumed.</p>
-
-      <h3>The bet</h3>
-      <p>\(W\) is what you are worth at the end, after tax and inflation, never less than a year of living costs. The bet \(f\) is property over net worth: you buy another home only if that leaves you at or under \(f\). The markets come in 150 mirrored pairs, which cancels most of the luck of the draw. The live-in page uses a formula instead; here homes are bought and force-sold along the way, and a formula missed by up to 10% on the biggest bets. Each size is tried with 20%, 30%, and 50% down, saving up or borrowing on equity. The pick is the smallest bet within 2% of the best.</p>
-      <div class="math">\[ \text{Kelly value} = e^{\,\mathrm{E}[\ln W(f)]} \]</div>
-      <p>Stocks with borrowed money start at two dollars of stock for each dollar of your own, the most a broker may lend at purchase, and borrow again each January as they grow. When your share falls under 30% the broker sells. The 5.3% margin rate is Interactive Brokers' in December 2026; Schwab and Fidelity were near 10.6%. Tax on those forced sales is left out, which flatters it.</p>
-      <p>An operator's hours are charged to the rentals at the pay you set. The 10% default discount is about what investors paid under individual buyers in Miami-Dade (9.5%, Wisconsin School of Business).</p>
-
-      <h3>One home</h3>
-      <p class="section-lead">Once a month. The mortgage rate is divided by 12. Appreciation, rent growth, and the stock return are effective annual rates. Figures on the chart are after inflation.</p>
-      <p>\(\mu\) is the expected stock return, \(\sigma\) its volatility, and \(d\) the drag. Wealth multiplies, so a typical path compounds below \(\mu\), and the chart follows that path. Home appreciation is already a compound rate, from FHFA's index.</p>
-      <div class="math">\[ s = (1+\mu)\,e^{-\sigma^2/2} - 1,\qquad r_s = (1+s-d)^{1/12}-1 \]</div>
-
-      <h3>Loan</h3>
-      <p>\(P\) is the amount borrowed, \(r\) the monthly rate, \(N\) the number of payments.</p>
-      <div class="math">\[
-        M = P \dfrac{r(1+r)^{N}}{(1+r)^{N}-1}
-      \]</div>
-
-      <h3>Cash flow</h3>
-      <p>Collected rent is the asking rent times \(1-v\), where \(v\) is vacancy. The asking rent starts from the local gross yield and moves with price to the power of 0.85. Management is a share of collected rent. Depreciation is the building basis divided by 27.5 years. The building is the price plus closing costs, less the land. Land share starts at FHFA's estimate for the place (Working Paper 19-01, 2022): 58% across California, 68% in Los Angeles and San Jose, 30% in Texas. A 20% rule of thumb would more than double a California landlord's write-off. Depreciation does not leave the bank, but it does change the tax.</p>
-      <div class="math">\[
-        \mathrm{CF} = \text{collected} - \text{operating costs} - M - \text{income tax}
-      \]</div>
-      <p>Income tax is federal, state, and the 3.8% net investment income tax on profit. A loss offsets wages only up to the $25,000 allowance, which phases out from $100,000 to $150,000 of income. The rest waits until you sell. Your income and the brackets rise with inflation. The allowance and the 3.8% tax's threshold are fixed dollars in the law, so they do not. There is no primary-residence exclusion.</p>
-
-      <h3>The two accounts</h3>
-      <p>\(S\) starts as the down payment plus closing costs. Negative cash flow is added to \(S\). Positive cash flow is added to \(T\), invested beside the house. Both earn \(r_s\). What went into each is its cost basis.</p>
-      <div class="math">\[
-        S_t = S_{t-1}(1+r_s) + \max(0,-\mathrm{CF}_t)
-      \]</div>
-      <div class="math">\[
-        T_t = T_{t-1}(1+r_s) + \max(0,\mathrm{CF}_t)
-      \]</div>
-
-      <h3>Growth rates</h3>
-      <p><em>Forecast</em> grows the home and its rent at inflation plus how much the area's rents beat inflation from 1990 to 2025 (BLS CPI rent of primary residence), so the yield holds, and stocks at 7.9% expected with 19% volatility, which compounds at 6.0%: the building-block forecast (dividend yield plus real earnings growth, valuations held flat, plus the bond market's 2.2% expected inflation). <em>Last 35 years</em> uses each one's own history: FHFA home prices from 1991, the BLS rent index from 1990, and the S&amp;P 500's 1991–2025 average of 12.6%, which compounds at its actual 11.1%. Either way, the rental and the stocks are on the same footing.</p>
-
-      <h3>If you sold that month</h3>
-      <p>This is <em>Sell everything</em>. <em>Keep it all</em> sells nothing: the rental is the home's market value less the loan plus \(T\), and the stock line is \(S\), with no selling costs, recapture, or tax. That is closer to holding until a step-up at death. Losses still suspended at the end are left unused.</p>
-      <div class="math">\[
-        \mathrm{Gain} = \max\left(0,\ H(1-c_s) - (\mathrm{basis} - \mathrm{depreciation})\right)
-      \]</div>
-      <p>Depreciation taken so far is unrecaptured section 1250 gain. It is stacked on your wages and taxed at those rates, but never above 25%. The rest of the gain is long-term after more than a year and stacks on top. A sale within the first year is all ordinary income. Losses that were suspended become an ordinary deduction when you sell (section 469(g)), so they come off your wages first, at your top rate, not off the gain. The 3.8% net investment income tax applies to the gain less those losses.</p>
-      <p>Both stock accounts are sold the same month, and their gains above basis are taxed too. \(T\)'s gain stacks on top of the rental gain, and \(S\)'s gain stacks on wages alone. A loss is not credited. What you keep is the sale price after selling costs, minus the loan and the tax, plus \(T\) after its tax. The stock line is \(S\) after its tax.</p>
-
-      <h3>Left out on purpose</h3>
-      <ul class="left-out">
-        <li>Cost segregation, and bonus depreciation.</li>
-        <li>The mid-month depreciation convention, and improvements beyond the maintenance rate.</li>
-        <li>Real estate professional status, and the qualified business income deduction.</li>
-        <li>Adjustable rates, prepayment penalties, and lenders calling a loan. Extra principal counts in the one-home figures, not the race.</li>
-        <li>Deducting the cost of a refinance, and trading up with the 1031 exchange.</li>
-        <li>Rent control.</li>
-        <li>Good deals getting harder to find as you grow.</li>
-      </ul>
-    </details>
-  </section>
+      
+          </details>
+          <details class="topic">
+            <summary>Left out on purpose</summary>
+            <ul class="left-out">
+              <li>Cost segregation, and bonus depreciation.</li>
+              <li>The mid-month depreciation convention, and improvements beyond the maintenance rate.</li>
+              <li>Real estate professional status, and the qualified business income deduction.</li>
+              <li>Adjustable rates, prepayment penalties, and lenders calling a loan. Extra principal counts in the one-home figures, not the race.</li>
+              <li>Deducting the cost of a refinance, and trading up with the 1031 exchange.</li>
+              <li>Rent control.</li>
+              <li>Good deals getting harder to find as you grow.</li>
+            </ul>
+          </details>
+          <details class="topic">
+            <summary>Sources</summary>
+            <p>Home prices: FHFA, 1991 to 2026. Rent growth: BLS, 1990 to 2025. Rents and prices today: Zillow, single-family, November 2026. Land share: FHFA, 2022.</p>
+            <p>Property tax: Census and the Lincoln Institute, raised where states tax rentals more. Insurance: Insurify averages scaled to the price, without flood. Mortgage rates: Freddie Mac, through December 24, 2026. Tax brackets: 2026.</p>
+          </details>
+        </div>
+      </details>
+    </section>
+  </div>
 </main>
 
 <footer class="wrap">
-  <p>For a rental, not a home you live in. Brackets are tax year 2026. Depreciation is 27.5 years. The loss allowance is the federal active-participation limit. Appreciation is FHFA, 1991–2026. Rent growth is BLS, 1990–2025. Land share is FHFA, 2022. Rent and prices follow Zillow's single-family figures, November 2026. Property tax is Census and the Lincoln Institute, raised where states tax rentals more. Insurance is an Insurify average scaled to the price, without flood. Mortgage rate history is Freddie Mac, through December 24, 2026. Not a quote, and not tax or investment advice.</p>
+  <p>Estimates, not a quote, and not tax or investment advice. Sources are under How this works.</p>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script src="js/taxes.js?v=14"></script>
 <script src="js/rates.js?v=1"></script>
-<script src="js/markets.js?v=18"></script>
+<script src="js/markets.js?v=19"></script>
 <script src="js/redfin.js?v=1"></script>
 <script src="js/rental-model.js?v=19"></script>
-<script src="js/rental-race.js?v=3"></script>
+<script src="js/rental-race.js?v=4"></script>
 <script src="js/places.js?v=1"></script>
+<script src="js/page.js?v=1"></script>
+<script src="js/heatmap.js?v=1"></script>
 <script src="js/knobs.js?v=2"></script>
-<script src="js/rental-page.js?v=51"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  if (!window.renderMathInElement) return;
-  renderMathInElement(document.body, {
-    delimiters: [
-      { left: '\\[', right: '\\]', display: true },
-      { left: '\\(', right: '\\)', display: false }
-    ],
-    throwOnError: false
-  });
-});
-</script>
+<script src="js/rental-page.js?v=52"></script>
 </body>
 </html>

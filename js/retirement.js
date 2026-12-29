@@ -1,4 +1,4 @@
-import { DEFAULTS, normalize, project, spendTax, contributionSplit, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan } from "./retirement-model.js?v=23";
+import { DEFAULTS, normalize, project, spendTax, contributionSplit, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan } from "./retirement-model.js?v=24";
 
 // Nothing is remembered between visits: every visit starts from the defaults (or a shared link's values).
 // Earlier versions saved the plan in the browser; that copy is cleared on load.
@@ -8,6 +8,10 @@ const SCENES = [
   { key: "bad", color: "--good" },
   { key: "below", color: "--house" },
 ];
+
+function answer(id, text, tone) {
+  if (window.Page) window.Page.answer(id, text, tone);
+}
 
 export function boot(root) {
   const $ = (id) => root.querySelector("#" + id);
@@ -20,9 +24,23 @@ export function boot(root) {
   let hoverAge = null;
   let conf = 0;
   let unit = "$";
-  const sweep = makeSweeper((res) => {
+  const sweep = makeSweeper("plan", (input) => adaptivePlan(input), (res) => {
     lastStart = res;
     drawStartNow();
+  });
+  const trace = makeSweeper("paths", (input) => ({ paths: project(input), check: planCheck(input) }), (res) => {
+    if (res.error) {
+      $("path-note").textContent = "The chart failed. " + res.error;
+      return;
+    }
+    const { paths, input } = res;
+    lastPaths = { paths, input };
+    if (fold.open) draw(chart, paths, input);
+    paintReadout(paths, input, res.check);
+    const verdict = paths
+      .map((p) => (p.depletedAge == null ? p.name + " lasts" : p.name + " runs out at " + ageLabel(p.depletedAge)))
+      .join(". ");
+    chart.setAttribute("aria-label", "Balance from " + input.age + " to " + input.endAge + ". " + verdict + ".");
   });
 
   function readRaw() {
@@ -161,8 +179,6 @@ export function boot(root) {
   }
 
   let queued = false;
-  let chartBusy = false;
-  let chartAgain = false;
   let liveTimer = 0;
   function schedule() {
     clearTimeout(liveTimer);
@@ -196,43 +212,14 @@ export function boot(root) {
       $("path-note").textContent = "Could not read the inputs. " + (err && err.message ? err.message : "");
       return;
     }
-    if (chartBusy) {
-      chartAgain = true;
-      return;
-    }
-    chartBusy = true;
-    const snap = input;
-    $("path-note").textContent = "Counting…";
-    requestAnimationFrame(() => {
-      try {
-        const paths = project(snap);
-        lastPaths = { paths, input: snap };
-        sweep(snap);
-        if (fold.open && !draw(chart, paths, snap)) {
-          requestAnimationFrame(() => draw(chart, paths, snap));
-        }
-        paintReadout(paths, snap);
-        const verdict = paths
-          .map((p) => (p.depletedAge == null ? p.name + " lasts" : p.name + " runs out at " + ageLabel(p.depletedAge)))
-          .join(". ");
-        chart.setAttribute("aria-label", "Balance from " + snap.age + " to " + snap.endAge + ". " + verdict + ".");
-        scheduleSave(snap);
-      } catch (err) {
-        $("path-note").textContent = "The chart failed. " + (err && err.message ? err.message : "");
-      }
-      chartBusy = false;
-      if (chartAgain) {
-        chartAgain = false;
-        render();
-      }
-    });
+    sweep(input);
+    trace(input);
+    scheduleSave(input);
   }
 
-  function paintReadout(paths, input) {
+  function paintReadout(paths, input, check) {
     const cautious = paths.find((p) => p.key === "bad");
     const median = cautious;
-    $("burn-avg").textContent = money(cautious.burn);
-    $("burn-mo").textContent = money(cautious.burn / 12) + " a month";
     const plan = input.annualSpend;
     const now = takeHome(input, 0, input.age + 1);
     const need = retireNeed(input, now.live);
@@ -280,7 +267,6 @@ export function boot(root) {
       box.appendChild(note);
     }
 
-    const check = planCheck(input);
     const pct = Math.round(check.success * 100);
     const ok = check.success >= 0.9;
     $("burn-avg").classList.toggle("pos", ok);
@@ -293,9 +279,15 @@ export function boot(root) {
     }
     const quick = $("quick");
     quick.className = "quick " + (ok ? "pos" : "neg");
-    quick.textContent = (ok ? "Lasts: " : "Falls short: ") + money(plan) + " a year lasts to " + input.endAge +
-      " in " + pct + " of 100 markets. The plan is 90. " + (ok ? "Up to " + money(cautious.burn) + " would." : "Fix: " + ways.join(", or ") + "." +
-        (check.saveCapped ? " Saving more can't help: the 401(k) is full" + (input.mega ? "." : " unless you use the mega backdoor.") : ""));
+    quick.textContent = money(plan) + " a year lasts to " + input.endAge + " in " + pct + " of 100 markets. " +
+      (ok ? "Up to " + money(cautious.burn) + " would last in 90." : "For 90, " + ways.join(", or ") + ".");
+    answer("spend", money(plan) + " a year");
+    answer("lasts", money(cautious.burn) + " a year", ok ? "pos" : "neg");
+    answer("nest", moneyShort(cautious.nest));
+    answer("balance-fold", cautious.depletedAge == null ? "Lasts" : "Gone by " + ageLabel(cautious.depletedAge));
+    answer("you", input.age + ", " + moneyShort(input.salary) + " pay");
+    answer("then", input.home === "own" ? "Home paid off" : "Still renting");
+    answer("markets", trimNum(input.avg * 100) + "% a year");
 
     paths.forEach((p) => {
       $(p.key + "-burn").textContent = money(p.burn);
@@ -561,6 +553,7 @@ export function boot(root) {
   function drawStartNow() {
     if (!lastStart) return;
     if (lastStart.error) {
+      $("start-note").hidden = false;
       $("start-note").textContent = "The chart failed. " + lastStart.error;
       return;
     }
@@ -666,27 +659,29 @@ export function boot(root) {
 }
 
 // The yearly-reset plan runs in a worker. A newer input waits for the running one, and stale answers are dropped.
-function makeSweeper(onDone) {
+function makeSweeper(kind, compute, onDone) {
   let worker = null;
   let busy = false;
   let pending = null;
+  let sent = null;
   const local = (input) => {
     setTimeout(() => {
       try {
-        onDone({ input, ...adaptivePlan(input) });
+        onDone({ input, ...compute(input) });
       } catch (err) {
         onDone({ input, error: String(err && err.message ? err.message : err) });
       }
     }, 0);
   };
   try {
-    worker = new Worker(new URL("./start-worker.js?v=5", import.meta.url), { type: "module" });
+    worker = new Worker(new URL("./start-worker.js?v=6", import.meta.url), { type: "module" });
   } catch (err) {
     worker = null;
   }
   const send = (input) => {
     busy = true;
-    worker.postMessage(input);
+    sent = input;
+    worker.postMessage({ kind, input });
   };
   if (worker) {
     worker.onmessage = (event) => {
@@ -703,7 +698,8 @@ function makeSweeper(onDone) {
       if (event && event.preventDefault) event.preventDefault();
       worker = null;
       busy = false;
-      const next = pending;
+      // The one it was working on is lost too, so work out the newest here.
+      const next = pending || sent;
       pending = null;
       if (next) local(next);
     };
@@ -808,27 +804,24 @@ function drawStart(canvas, res, hover, conf, unit, $) {
   const stop = stopAge(plan.typical);
   const stopRough = stopAge(plan.rough);
 
-  $("start-note").textContent = "Today's dollars, to spend " + money(input.annualSpend) + " a year (" + money(input.annualSpend / 12) +
-    " a month) from " + input.retireAge + " to " + input.endAge + ". Recheck every year: each year's amount is what lasts in " +
-    spec.name + " from the balance you have then.";
-
+  $("start-note").hidden = true;
   // The answer: this year's amount.
   const big = $("save-big");
   const sub = $("save-sub");
   const pathLine = $("save-path");
   const banner = $("start-empty");
   if (now.over) {
+    big.classList.add("over");
     big.textContent = "More than the " + limit + " takes";
-    sub.innerHTML = "No amount inside the limit lasts in " + spec.name + " at " + money(input.annualSpend) +
-      " a year. You save " + money(you[0].saved) + " now (" + payPct(you[0].payShare) + " of pay).";
+    sub.textContent = "Even the limit is not enough. You save " + money(you[0].saved) + " now (" + payPct(you[0].payShare) + " of pay).";
     pathLine.textContent = "";
     banner.hidden = !!input.mega;
     banner.innerHTML = input.mega ? "" : 'The mega backdoor raises the limit to $72,000. <button type="button" data-turn-mega="1">Try it</button>';
   } else {
     banner.hidden = true;
+    big.classList.remove("over");
     big.innerHTML = money(now.saved) + '<span class="save-unit"> this year</span>';
-    sub.textContent = payPct(now.payShare) + " of pay, " + pctText(now.share) + " of take-home. You save " + money(you[0].saved) +
-      " now (" + Math.round(input.savePct * 100) + "% of pay).";
+    sub.textContent = payPct(now.payShare) + " of pay. You save " + money(you[0].saved) + " now.";
     const at = (rows, age) => rows.find((r) => r.age === age);
     const marks = [input.age + 10, input.age + 20].filter((a) => a < input.retireAge && (stop == null || a < stop));
     let text = "Typical markets: " + marks.map((a) => "about " + money(Math.round(at(typ, a).saved / 500) * 500) + " at " + a).join(", ");
@@ -1011,15 +1004,17 @@ function paintPlanTable(res, conf, hover, $, typ, rough) {
   const plan = res.plans[conf] || res.plans[0];
   const lead = $("plan-lead");
   const table = $("plan-table");
-  lead.textContent = "Save this year's amount, then recheck once a year; each amount lasts in " + spec.name +
-    " from the balance you would have then. In typical markets it climbs a little into your 40s, when your balance is big and still has decades of market ahead, then falls fast as retirement nears. If markets run below average, keep saving more for longer. Hover or tap a bar for any age.";
-
+  lead.textContent = "Save this year's amount, then check again next year. Each amount lasts in " + spec.name + " from the balance you would have then.";
+  const none = plan.typical.every((r) => r.over) && plan.rough.every((r) => r.over);
+  table.hidden = none;
+  if (none) lead.textContent = "No year fits under the limit. Retire later, spend less, or try the mega backdoor.";
   const ages = [input.age];
   for (let a = Math.ceil((input.age + 1) / 5) * 5; a < input.retireAge; a += 5) ages.push(a);
   if (ages[ages.length - 1] !== input.retireAge - 1 && input.retireAge - 1 > input.age) ages.push(input.retireAge - 1);
   if (hover != null && !ages.includes(hover)) ages.push(hover);
   ages.sort((a, b) => a - b);
   const stop = stopAge(plan.typical);
+  answer("schedule", plan.typical[0].over ? "Over the limit" : stop != null ? "Nothing from " + stop : "Until " + input.retireAge, plan.typical[0].over ? "neg" : "");
 
   const cell = (r) => {
     if (!r) return "—";
@@ -1149,7 +1144,7 @@ function saveSentence(input, split) {
     text += " pre-tax";
   }
   if (split.want > split.payUsed + 1) {
-    text += ". " + pct + "% of " + money(split.salary) + " is " + money(split.want) + ", so the cap binds";
+    text += ". " + pct + "% of " + money(split.salary) + " is " + money(split.want) + ", over the limit";
   }
   if (split.roth > 0) {
     text += ". Roth is paid with taxed pay: at your " + Math.round(split.taxRate * 100) + "% marginal rate, a dollar of pay puts " +

@@ -4,15 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="How long a 401(k) lasts. The lines are the middle, the lower quarter, and the lower tenth of simulated stock markets.">
+<meta name="description" content="How much to save each year so a 401(k) lasts in 9 of 10 markets.">
 <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e0c" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <title>Will it last?</title>
-<link rel="stylesheet" href="css/styles.css?v=41">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="css/styles.css?v=42">
 <style>
   .legend {
     display: flex;
@@ -33,12 +30,6 @@
     height: 3px;
     border-radius: 99px;
     display: block;
-  }
-  .textbtn { cursor: pointer; }
-  .burn-mo {
-    margin: 0.35rem 0 0;
-    color: var(--muted);
-    font-size: 0.92rem;
   }
   #burn-avg.pos { color: var(--good); }
   #burn-avg.neg { color: var(--rent); }
@@ -86,7 +77,6 @@
     font-size: 0.78rem;
     font-weight: 500;
     line-height: 1.25;
-    min-height: 2.4em;
   }
   .field .pills { width: fit-content; }
   @media (max-width: 700px) { .field > .label { min-height: 0; } }
@@ -206,382 +196,397 @@
     .plan-table { font-size: 0.8rem; }
     .plan-table .hide-sm { display: none; }
   }
-  .balance-card { padding-top: 0.35rem; padding-bottom: 0.35rem; }
-  .balance-card details.fold { margin: 0; background: transparent; }
-  .balance-card details.fold > summary { padding-left: 0.2rem; padding-right: 0.2rem; }
-  .balance-card .fold-body { padding: 0 0.1rem 0.6rem; }
-  .balance-card .chart-box.tall { height: 260px; }
-  .step-card h2 { display: flex; align-items: center; gap: 0.5rem; }
-  .step-card .num {
-    display: inline-grid; place-items: center;
-    width: 1.5rem; height: 1.5rem; border-radius: 50%;
-    background: var(--soft); color: var(--ink);
-    font-size: 0.8rem; font-weight: 700;
-  }
-  .step-card > .fields { margin-top: 0.9rem; }
-  .step-card .sliders { margin-top: 0.7rem; }
-  .step-card .fold { margin-top: 1rem; }
-  .spend-slider { margin-top: 1rem !important; }
   .quick { margin: 0.35rem 0 0.1rem; font-size: 0.85rem; font-weight: 600; }
   .quick.pos { color: var(--good); }
   .quick.neg { color: var(--rent); }
   .field .hint { margin-top: 0.3rem; }
   .adjust { margin-top: 0.8rem; max-width: 22rem; }
-  .card > .pill-row { margin-top: 0.6rem; }
-  .card .fold { margin-top: 0.9rem; }
   #live-steps .step { padding: 0.32rem 0; }
   #live-steps .step.total .expr, #live-steps .step.total .val { color: var(--ink); font-weight: 650; }
+  .controls .pill-row { margin: 0.8rem 0 0; }
+  .controls .pills { background: var(--soft); }
+  .controls .fold .pills { background: var(--line); }
+  .field .pills button { padding: 0.4rem 0.6rem; }
+  .row-body .chart-box.tall { height: 260px; }
+  .stage .quick { font-size: 0.9rem; }
+  .stage .save-big { margin-top: 0.5rem; }
+  .save-big.over { color: var(--rent); }
+  .meta > div { display: flex; flex-direction: column; justify-content: space-between; }
 </style>
 </head>
 <body>
 <header class="wrap">
   <nav class="pages" aria-label="Which comparison">
-    <a href="index.html?v=18">Live in it</a>
-    <a href="rental.html?v=18">Rent it out</a>
-    <a href="retirement.html?v=18" aria-current="page">Retire</a>
+    <a href="index.html?v=19">Live in it</a>
+    <a href="rental.html?v=19">Rent it out</a>
+    <a href="retirement.html?v=19" aria-current="page">Retire</a>
   </nav>
-  <p class="eyebrow">Retirement</p>
   <h1>Will it last?</h1>
-  <p class="lede">Today's dollars. The plan is spending that lasts in 9 of 10 markets.</p>
+  <p class="lede">Save enough to spend what you want in 9 of 10 markets. Today's dollars.</p>
 </header>
 
-<main class="wrap stack">
+<main class="wrap layout two">
   <div class="stick-scope">
-  <section class="stage card" aria-label="How much to save">
-    <div class="plot-head">
-      <p class="plot-name" id="start-name">How much to save</p>
-      <div class="pills" role="radiogroup" aria-label="Plan for how many markets">
-        <button type="button" data-conf="0" aria-pressed="true">9 of 10 markets</button>
-        <button type="button" data-conf="1" aria-pressed="false">3 of 4</button>
-        <button type="button" data-conf="2" aria-pressed="false">Half</button>
-      </div>
-    </div>
-    <p class="save-big" id="save-big">Counting…</p>
-    <p class="save-sub" id="save-sub"></p>
-    <p class="start-empty" id="start-empty" hidden></p>
-    <p class="save-path" id="save-path"></p>
-    <div class="unit-row">
-      <p class="plot-note" id="start-note"></p>
-      <div class="pills small" role="radiogroup" aria-label="Show amounts as">
-        <button type="button" data-unit="$" aria-pressed="true">$ a year</button>
-        <button type="button" data-unit="%" aria-pressed="false">% of take-home</button>
-      </div>
-    </div>
-    <div class="chart-box tall">
-      <canvas id="startChart" aria-label="Amount to save each year"></canvas>
-    </div>
-    <div class="legend" id="start-legend"></div>
-    <p class="quick" id="quick"></p>
-  </section>
-
-  <section class="card plan-card" aria-labelledby="plan-heading">
-    <h2 id="plan-heading">Your saving schedule</h2>
-    <p class="plan-lead" id="plan-lead"></p>
-    <table class="plan-table" id="plan-table"></table>
-  </section>
-
-  <section class="card balance-card" aria-label="Account balance over time">
-    <details class="fold" id="balance-fold">
-      <summary>Balance over time, at what you save now</summary>
-      <div class="fold-body">
-        <p class="plot-note" id="path-note">Dotted line is retirement.</p>
-        <div class="chart-box tall">
-          <canvas id="pathChart" aria-label="Retirement balance over time"></canvas>
-        </div>
-        <div class="legend" id="legend"></div>
-      </div>
-    </details>
-  </section>
-
-  <section class="card" aria-label="Retirement age and saving">
-    <div class="sliders">
-      <div class="slider">
-        <div class="slider-row">
-          <label for="retire-out">Retire at</label>
-          <span class="knob-read">
-            <input class="knob-num" id="retire-out" data-for="retire" data-kind="num" type="text" size="1" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Retirement age" value="65">
-          </span>
-        </div>
-        <div class="vrange">
-          <input id="retire" type="range" min="29" max="80" step="1" value="65">
+    <section class="card stage" aria-label="How much to save">
+      <div class="plot-head">
+        <p class="plot-name" id="start-name">Save this year</p>
+        <div class="pills" role="radiogroup" aria-label="Plan for how many markets">
+          <button type="button" data-conf="0" aria-pressed="true">9 of 10 markets</button>
+          <button type="button" data-conf="1" aria-pressed="false">3 of 4</button>
+          <button type="button" data-conf="2" aria-pressed="false">Half</button>
         </div>
       </div>
-      <div class="slider">
-        <div class="slider-row">
-          <label for="savepct-out">Save, share of pay</label>
-          <span class="knob-read">
-            <input class="knob-num" id="savepct-out" data-for="savepct" data-kind="pct" type="text" size="1" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Percent of salary saved" value="15%">
-            <span class="knob-suffix">%</span>
-          </span>
-        </div>
-        <div class="vrange">
-          <input id="savepct" type="range" min="0" max="40" step="1" value="15">
-        </div>
+      <p class="save-big" id="save-big">Counting…</p>
+      <p class="save-sub" id="save-sub"></p>
+      <p class="start-empty" id="start-empty" hidden></p>
+      <p class="quick" id="quick"></p>
+      <div class="chart-box tall">
+        <canvas id="startChart" aria-label="Amount to save each year"></canvas>
       </div>
-    </div>
-    <div class="pill-row">
-      <div class="pills" role="radiogroup" aria-label="Which account">
-        <button type="button" data-account="traditional" aria-pressed="true">Pre-tax</button>
-        <button type="button" data-account="roth" aria-pressed="false">Roth</button>
-      </div>
-      <div class="pills" role="group" aria-label="Contribution cap">
-        <button type="button" data-mega="0" aria-pressed="true">401(k) cap</button>
-        <button type="button" data-mega="1" aria-pressed="false">Mega backdoor</button>
-      </div>
-    </div>
-    <p class="fine" id="save-note"></p>
-  </section>
-
-  <section class="card" aria-labelledby="now-heading">
-    <h2 id="now-heading">You now</h2>
-    <div class="fields">
-      <div class="field">
-        <label for="age">Age</label>
-        <div class="control">
-          <input id="age" type="number" min="18" max="75" step="1" value="28" inputmode="numeric">
+      <div class="unit-row">
+        <div class="legend" id="start-legend"></div>
+        <div class="pills small" role="radiogroup" aria-label="Show amounts as">
+          <button type="button" data-unit="$" aria-pressed="true">$ a year</button>
+          <button type="button" data-unit="%" aria-pressed="false">% of take-home</button>
         </div>
       </div>
-      <div class="field">
-        <span class="label">Filing</span>
-        <div class="pills" role="radiogroup" aria-label="Filing status">
-          <button type="button" data-filing="single" aria-pressed="true">Single</button>
-          <button type="button" data-filing="joint" aria-pressed="false">Married</button>
-        </div>
-      </div>
-      <div class="field">
-        <label for="salary">Salary</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="salary" class="money" inputmode="decimal" autocomplete="off" value="200,000">
-          <span class="unit">/yr</span>
-        </div>
-      </div>
-      <div class="field">
-        <label for="balance-amt">401(k) balance</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="balance-amt" class="money" inputmode="decimal" autocomplete="off" value="50,000">
-        </div>
-      </div>
-      <div class="field">
-        <label for="housing">Rent, or mortgage with tax and insurance</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="housing" class="money" inputmode="decimal" autocomplete="off" value="3,000">
-          <span class="unit">/mo</span>
-        </div>
-      </div>
-      <div class="field">
-        <label for="other-save">Saved outside the 401(k)</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="other-save" class="money" inputmode="decimal" autocomplete="off" value="0">
-          <span class="unit">/mo</span>
-        </div>
-      </div>
-      <div class="field">
-        <label for="raise">Raises, above inflation</label>
-        <div class="control">
-          <input id="raise" type="number" min="-5" max="20" step="0.1" value="1" inputmode="decimal">
-          <span class="unit">%/yr</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="card" aria-labelledby="then-heading">
-    <h2 id="then-heading">In retirement</h2>
-    <div class="fields">
-      <div class="field span-2">
-        <span class="label">Your home</span>
-        <div class="pills" role="radiogroup" aria-label="Housing when you retire">
-          <button type="button" data-home="own" aria-pressed="true">Own it, paid off</button>
-          <button type="button" data-home="rent" aria-pressed="false">Still renting</button>
-        </div>
-      </div>
-      <div class="field span-2" id="own-carry-field">
-        <label for="own-carry">Property tax, insurance, upkeep</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="own-carry" class="money" inputmode="decimal" autocomplete="off" value="15,000">
-          <span class="unit">/yr</span>
-        </div>
-        <p class="hint">About 2.5–3% of what you paid, a year, for a paid-off California home.</p>
-      </div>
-      <div class="field">
-        <label for="ss">Social Security, today's dollars</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="ss" class="money" inputmode="decimal" autocomplete="off" value="24,000">
-          <span class="unit">/yr</span>
-        </div>
-      </div>
-      <div class="field">
-        <label for="ss-age">Claim it at</label>
-        <div class="control">
-          <input id="ss-age" type="number" min="60" max="75" step="1" value="67" inputmode="numeric">
-        </div>
-      </div>
-      <div class="field">
-        <label for="end">Plan through age</label>
-        <div class="control">
-          <input id="end" type="number" min="50" max="110" step="1" value="100" inputmode="numeric">
-        </div>
-      </div>
-    </div>
-    <details class="fold">
-      <summary>Markets and inflation</summary>
-      <div class="fields">
-        <div class="field">
-          <label for="ret-avg">Expected stock return, nominal</label>
-          <div class="control">
-            <input id="ret-avg" type="number" min="-20" max="30" step="0.1" value="7.9" inputmode="decimal">
-            <span class="unit">%/yr</span>
+      <p class="plot-note" id="start-note" hidden></p>
+    </section>
+    <section class="card controls" aria-label="What you can change">
+      <div class="sliders">
+        <div class="slider">
+          <div class="slider-row">
+            <label for="retire-out">Retire at</label>
+            <span class="knob-read">
+              <input class="knob-num" id="retire-out" data-for="retire" data-kind="num" type="text" size="1" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Retirement age" value="65">
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="retire" type="range" min="29" max="80" step="1" value="65">
           </div>
         </div>
-        <div class="field">
-          <label for="inflation">Inflation</label>
-          <div class="control">
-            <input id="inflation" type="number" min="0" max="15" step="0.1" value="2.2" inputmode="decimal">
-            <span class="unit">%/yr</span>
+        <div class="slider">
+          <div class="slider-row">
+            <label for="savepct-out">Save, share of pay</label>
+            <span class="knob-read">
+              <input class="knob-num" id="savepct-out" data-for="savepct" data-kind="pct" type="text" size="1" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Percent of salary saved" value="15%">
+              <span class="knob-suffix">%</span>
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="savepct" type="range" min="0" max="40" step="1" value="15">
           </div>
         </div>
-        <p class="hint span-2">Each simulated year is a real S&P 500 year, dividends included, from 1928 through 2025, kept in 5-year stretches so a crash that lasted still lasts. This box shifts that history so the average year matches what you type. With real swings a typical path grows about two points a year slower. 7.9% is today's building-block forecast: it compounds at about 3.7% a year after inflation (the S&amp;P 500's 1.1% dividend yield plus 3.0% real earnings growth, valuations held flat; Shiller's data, November 2026). U.S. stocks averaged 11.9% from 1928, when dividends paid 3–4% and valuations tripled. Inflation defaults to the 2.2% the bond market expects (10-year breakeven).</p>
       </div>
-    </details>
-  </section>
-
-  <section class="card" aria-labelledby="burn-heading">
-    <h2 id="burn-heading">What you'll spend</h2>
-    <p class="big" id="burn-avg">—</p>
-    <p class="burn-mo" id="burn-mo"></p>
-    <div class="steps" id="live-steps"></div>
-    <div class="field adjust">
-      <label for="spend-adj">Change it by, a year (use − to spend less)</label>
-      <div class="control">
-        <span class="unit prefix">$</span>
-        <input id="spend-adj" inputmode="text" autocomplete="off" value="0">
-        <span class="unit">/yr</span>
+      <div class="pill-row">
+        <div class="pills" role="radiogroup" aria-label="Which account">
+          <button type="button" data-account="traditional" aria-pressed="true">Pre-tax</button>
+          <button type="button" data-account="roth" aria-pressed="false">Roth</button>
+        </div>
+        <div class="pills" role="group" aria-label="Contribution cap">
+          <button type="button" data-mega="0" aria-pressed="true">401(k) cap</button>
+          <button type="button" data-mega="1" aria-pressed="false">Mega backdoor</button>
+        </div>
       </div>
-    </div>
-    <div class="meta">
-      <div>
-        <div class="k">Most that lasts, 9 in 10</div>
-        <div class="v" id="bad-burn">—</div>
+      <p class="fine" id="save-note"></p>
+      <details class="fold" id="you">
+        <summary><span>You now</span><span class="a" id="you-a"></span></summary>
+        <div class="fields">
+          <div class="field">
+            <label for="age">Age</label>
+            <div class="control">
+              <input id="age" type="number" min="18" max="75" step="1" value="28" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field">
+            <span class="label">Filing</span>
+            <div class="pills" role="radiogroup" aria-label="Filing status">
+              <button type="button" data-filing="single" aria-pressed="true">Single</button>
+              <button type="button" data-filing="joint" aria-pressed="false">Married</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="salary">Salary</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="salary" class="money" inputmode="decimal" autocomplete="off" value="200,000">
+              <span class="unit">/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="balance-amt">401(k) balance</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="balance-amt" class="money" inputmode="decimal" autocomplete="off" value="50,000">
+            </div>
+          </div>
+          <div class="field">
+            <label for="housing">Rent or mortgage</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="housing" class="money" inputmode="decimal" autocomplete="off" value="3,000">
+              <span class="unit">/mo</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="other-save">Saved elsewhere</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="other-save" class="money" inputmode="decimal" autocomplete="off" value="0">
+              <span class="unit">/mo</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="raise">Raises over inflation</label>
+            <div class="control">
+              <input id="raise" type="number" min="-5" max="20" step="0.1" value="1" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+        </div>
+      </details>
+      <details class="fold" id="then">
+        <summary><span>In retirement</span><span class="a" id="then-a"></span></summary>
+        <div class="fields">
+          <div class="field span-2">
+            <span class="label">Your home</span>
+            <div class="pills" role="radiogroup" aria-label="Housing when you retire">
+              <button type="button" data-home="own" aria-pressed="true">Own it, paid off</button>
+              <button type="button" data-home="rent" aria-pressed="false">Still renting</button>
+            </div>
+          </div>
+          <div class="field" id="own-carry-field">
+            <label for="own-carry">Tax, insurance, upkeep</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="own-carry" class="money" inputmode="decimal" autocomplete="off" value="15,000">
+              <span class="unit">/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ss">Social Security</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="ss" class="money" inputmode="decimal" autocomplete="off" value="24,000">
+              <span class="unit">/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ss-age">Claim it at</label>
+            <div class="control">
+              <input id="ss-age" type="number" min="60" max="75" step="1" value="67" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field">
+            <label for="end">Plan through age</label>
+            <div class="control">
+              <input id="end" type="number" min="50" max="110" step="1" value="100" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field adjust">
+            <label for="spend-adj">Change spending by</label>
+            <div class="control">
+              <span class="unit prefix">$</span>
+              <input id="spend-adj" inputmode="text" autocomplete="off" value="0">
+              <span class="unit">/yr</span>
+            </div>
+          </div>
+          <p class="hint span-2">Upkeep on a paid-off home runs 2.5 to 3% of its price a year. Use a minus sign to spend less.</p>
+        </div>
+      </details>
+      <details class="fold" id="markets">
+        <summary><span>Markets and inflation</span><span class="a" id="markets-a"></span></summary>
+        <div class="fields">
+          <div class="field">
+            <label for="ret-avg">Stock return</label>
+            <div class="control">
+              <input id="ret-avg" type="number" min="-20" max="30" step="0.1" value="7.9" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="inflation">Inflation</label>
+            <div class="control">
+              <input id="inflation" type="number" min="0" max="15" step="0.1" value="2.2" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <details class="why span-2">
+            <summary>Where these come from</summary>
+            <p class="hint">Each simulated year is a real S&P 500 year, dividends included, from 1928 through 2025, kept in 5-year stretches so a crash that lasted still lasts. This box shifts that history so the average year matches what you type.</p>
+            <p class="hint">With real swings a typical path grows about two points a year slower. 7.9% is today's building-block forecast: it compounds at about 3.7% a year after inflation (the S&amp;P 500's 1.1% dividend yield plus 3.0% real earnings growth, valuations held flat; Shiller's data, November 2026).</p>
+            <p class="hint">U.S. stocks averaged 11.9% from 1928, when dividends paid 3–4% and valuations tripled. Inflation defaults to the 2.2% the bond market expects (10-year breakeven).</p>
+          </details>
+        </div>
+      </details>
+      <div class="actions">
+        <button type="button" class="textbtn" id="copy-link">Copy link</button>
       </div>
-      <div>
-        <div class="k">If you'd cut back in a bad decade, 3 in 4</div>
-        <div class="v" id="below-burn">—</div>
-      </div>
-      <div class="for-fun">
-        <div class="k">Median market, for fun</div>
-        <div class="v" id="mid-burn">—</div>
-      </div>
-    </div>
-    <p class="fine" id="tax-note"></p>
-    <div class="actions">
-      <button type="button" class="textbtn" id="copy-link">Copy link</button>
-    </div>
-  </section>
+    </section>
   </div>
+  <div class="rows-col">
+    <section class="card rows">
+      <h2>The plan</h2>
+      <details class="row" id="schedule">
+        <summary><span class="q">What to save each year</span><span class="a" id="schedule-a"></span></summary>
+        <div class="row-body">
+          <p class="fine" id="plan-lead"></p>
+          <p class="fine" id="save-path"></p>
+          <table class="plan-table" id="plan-table"></table>
+        </div>
+      </details>
+      <details class="row" id="spend">
+        <summary><span class="q">What you will spend</span><span class="a" id="spend-a"></span></summary>
+        <div class="row-body">
+          <p class="sub" id="burn-mo"></p>
+          <span id="burn-avg" hidden></span>
+          <div class="steps" id="live-steps"></div>
+        </div>
+      </details>
+      <details class="row" id="lasts">
+        <summary><span class="q">What would last</span><span class="a" id="lasts-a"></span></summary>
+        <div class="row-body">
+          <p class="fine">The most you could spend each year.</p>
+          <div class="meta">
+            <div><div class="k">9 of 10 markets</div><div class="v" id="bad-burn">—</div></div>
+            <div><div class="k">3 of 4, if you cut back</div><div class="v" id="below-burn">—</div></div>
+            <div class="for-fun"><div class="k">Half, for fun</div><div class="v" id="mid-burn">—</div></div>
+          </div>
+          <p class="hint" id="tax-note"></p>
+        </div>
+      </details>
+    </section>
+    <section class="card rows">
+      <h2>Look further</h2>
+      <details class="row" id="nest">
+        <summary><span class="q">The day you retire</span><span class="a" id="nest-a"></span></summary>
+        <div class="row-body">
+          <p class="fine">Your balance that morning, in today's dollars.</p>
+          <div class="meta">
+            <div><div class="k">9 in 10 do better</div><div class="v" id="bad-nest">—</div></div>
+            <div><div class="k">3 in 4 do better</div><div class="v" id="below-nest">—</div></div>
+            <div class="for-fun"><div class="k">Half, for fun</div><div class="v" id="mid-nest">—</div></div>
+          </div>
+          <div class="steps" id="worked">
+            <div class="step"><span class="expr">Balance today</span><span class="val" id="year-now">—</span></div>
+            <div class="step"><span class="expr">Saved this year</span><span class="val" id="year-add">—</span></div>
+            <div class="step"><span class="expr">Balance in a year, 9 in 10 do better</span><span class="val" id="year-next">—</span></div>
+            <div class="step"><span class="expr">Average return after inflation</span><span class="val" id="year-real">—</span></div>
+            <div class="step"><span class="expr">What a typical path grows at</span><span class="val" id="year-compound">—</span></div>
+          </div>
+        </div>
+      </details>
+      <details class="row" id="balance-fold">
+        <summary><span class="q">Your balance in a bad market</span><span class="a" id="balance-fold-a"></span></summary>
+        <div class="row-body">
+          <div class="chart-box tall">
+            <canvas id="pathChart" aria-label="Retirement balance over time"></canvas>
+          </div>
+          <div class="legend" id="legend"></div>
+          <p class="hint" id="path-note">Dotted line is retirement.</p>
+        </div>
+      </details>
+      <details class="row" id="formulas">
+        <summary><span class="q">How this works</span><span class="a" id="formulas-a"></span></summary>
+        <div class="row-body">
+          <details class="topic">
+            <summary>The basics</summary>
+            <p>280 simulated lives. Each year is a real S&P 500 year, dividends included, from 1928 through 2025, kept in 5-year stretches. Returns are Damodaran's (NYU Stern). Inflation is the BLS CPI-U from December to December, so each year's inflation covers the same months as its return.</p>
+          </details>
+          <details class="topic">
+            <summary>Today's dollars</summary>
+            <p>\(n\) is the stock return you type and \(\pi\) is inflation. The target real return is</p>
+            <div class="math">\[ r = \frac{1+n}{1+\pi} - 1 \]</div>
+            <p>\(\tilde r\) is that historical year's real total return and \(\bar r\) is the average of those years. The block is shifted so the mean matches what you typed, then clamped:</p>
+            <div class="math">\[ r_y = \mathrm{clamp}\!\left(\tilde r_{b(y)} + (r - \bar r),\; -0.7,\; 1.2\right) \]</div>
+            <p>\(r\) is the average year, the arithmetic mean. Wealth multiplies the years together, so it grows at the geometric mean instead, about half the variance lower. With these years' 19% volatility that is roughly two points a year:</p>
+            <div class="math">\[ r_{\text{compound}} = \exp\!\Big(\tfrac{1}{98}\textstyle\sum_y \ln(1+r_y)\Big) - 1 \;\approx\; r - \tfrac{\sigma^2}{2} \]</div>
+            <p>A straight 7.9% every year would be the optimistic version of this chart. The same average, with 1931 and 1974 and 2008 still in the deck, leaves a lower balance. Drawing a return each year instead of each month changes a lifetime very little next to whether a crash lands early in retirement.</p>
+          </details>
+          <details class="topic">
+            <summary>While you work</summary>
+                  <p>\(S_0\) is salary today, \(g\) is the raise above inflation, and \(p\) is the fraction of pay set aside before tax. This is a 401(k), not an IRA. The 2026 IRA limit is $7,500, and that is not the cap here.</p>
+            <p>\(\mathrm{cap}(a)\) is the 2026 workplace limit at that age, held flat in today's dollars. Elective deferrals are $24,500 and follow the pre-tax or Roth button. From 50 the catch-up adds $8,000, or $11,250 at ages 60 through 63.</p>
+            <p>Pay over $150,000 makes that catch-up Roth even if the button says pre-tax. Mega backdoor fills what is left of the $72,000 annual-additions limit with Roth money, and it assumes the employer contributes nothing. The deposit cannot exceed that year's pay.</p>
+                  <p>A pre-tax dollar of pay goes in whole. A Roth dollar is taxed first, so a dollar of pay buys \(1-t\) of Roth, where \(t\) is the federal plus California marginal rate on that year's wages. That keeps the two buttons fair.</p>
+            <p>Roth and pre-tax come out equal when \(t\) is the same now and in retirement, because \(X(1-t_0)(1+r)^n = X(1+r)^n(1-t_1)\) when \(t_0 = t_1\). Without the \(1-t\), Roth at the same percent would quietly save more.</p>
+            <p>The pay set aside fills each bucket in order: elective deferral, catch-up, then mega backdoor.</p>
+                  <div class="math">\[
+                    C_y = \min\!\left(\text{pre-tax pay} + (1-t)\,\text{Roth pay},\; \mathrm{cap}(a)\right),\quad \text{pay used} \le S_0(1+g)^y \, p
+                  \]</div>
+                  <p>That total is then split into the pre-tax and Roth pockets. A full working year adds the contribution at mid-year:</p>
+                  <div class="math">\[
+                    B_{y+1} = B_y(1+r_y) + C_y\!\left(1 + \tfrac{1}{2} r_y\right)
+                  \]</div>
 
-  <section class="card" aria-labelledby="nest-heading">
-    <h2 id="nest-heading">The day you retire</h2>
-    <p class="section-lead">Account value that morning, in today's dollars, in the market 9 in 10 beat and the one 3 in 4 beat. The median is there for fun: half of markets end below it.</p>
-    <div class="meta">
-      <div>
-        <div class="k">Plan on this</div>
-        <div class="v" id="bad-nest">—</div>
-      </div>
-      <div>
-        <div class="k">If you can cut back</div>
-        <div class="v" id="below-nest">—</div>
-      </div>
-      <div class="for-fun">
-        <div class="k">Median market, for fun</div>
-        <div class="v" id="mid-nest">—</div>
-      </div>
-    </div>
-    <div class="steps" id="worked">
-      <div class="step"><span class="expr">Balance today</span><span class="val" id="year-now">—</span></div>
-      <div class="step"><span class="expr">Saved this year, after the cap</span><span class="val" id="year-add">—</span></div>
-      <div class="step"><span class="expr">Average real return, a year</span><span class="val" id="year-real">—</span></div>
-      <div class="step"><span class="expr">Compound real return, what a typical path grows at</span><span class="val" id="year-compound">—</span></div>
-      <div class="step"><span class="expr">Balance in one year, 9 in 10 beat</span><span class="val" id="year-next">—</span></div>
-    </div>
-  </section>
+      
+          </details>
+          <details class="topic">
+            <summary>After you retire</summary>
+                  <p>Spending is what you keep, not what leaves the account. It starts at what you live on now, with housing swapped for your home in retirement, plus any change you type. \(K\) is that after-tax amount.</p>
+            <p>\(SS\) is Social Security once it has started. \(W\) is the withdrawal that still leaves \(K\), and only the pre-tax share of \(W\) is ordinary income:</p>
+                  <div class="math">\[ W + SS - \mathrm{Tax}(f W, SS) = K \]</div>
+                  <p>\(f\) is the pre-tax share of the balance that year. Withdrawals come out of the pre-tax and Roth pockets in proportion. A Roth withdrawal is left out of income, which assumes you are \(59\tfrac{1}{2}\) and the account is five years old.</p>
+            <p>California does not tax Social Security. Up to 85% of the benefit can be taxed federally.</p>
+            <p>The $25,000 and $34,000 thresholds ($32,000 and $44,000 married) are fixed in law and never indexed, so in today's dollars they shrink with inflation every year, and more of the benefit is taxed the later you claim.</p>
+            <p>Brackets are tax year 2026 and stay put, because the chart is already in today's dollars. The federal standard deduction is $16,100 single or $32,200 married, plus $2,050 single or $1,650 per spouse married from the year you turn 65.</p>
+            <p>The extra $6,000 senior deduction ends after 2028, so it is left out. California uses a $5,900 or $11,800 standard deduction, the exemption credit, and another $158 per person from the year you turn 65.</p>
+            <p>Those credits phase out at high income and do not offset the 1% mental-health tax above $1 million of taxable income. Married means both spouses are the age on the slider.</p>
+            <p>No payroll tax on the withdrawal, no Medicare premium surcharge, and no other income. Required minimum distributions are not forced.</p>
+                  <p>A full retired year takes the withdrawal at mid-year. \(U\) is Social Security not needed that year. It is added to the Roth pocket, so it is not taxed a second time:</p>
+                  <div class="math">\[
+                    \begin{gathered}
+                      B_{y+1} = \max\!\left(0,\; B_y - \tfrac{1}{2} W\right)(1+r_y) \\
+                      -\; \tfrac{1}{2} W + U
+                    \end{gathered}
+                  \]</div>
 
-  <section class="card">
-    <details class="sheet" id="formulas">
-      <summary>How the lines are counted</summary>
-      <p class="section-lead">280 simulated lives. Each year is a real S&P 500 year, dividends included, from 1928 through 2025, kept in 5-year stretches. Returns are Damodaran's (NYU Stern). Inflation is the BLS CPI-U from December to December, so each year's inflation covers the same months as its return.</p>
+      
+          </details>
+          <details class="topic">
+            <summary>The lines</summary>
+                  <p>The lines are not rates, and none is one person's life. At each age they are a cutoff across the 280 balances: the level 9 in 10 histories beat, and the level 3 in 4 beat.</p>
+            <p>Your spending is checked against all 280: the verdict counts how many never run out, and the fix is the retirement age or save rate that gets that count to 252, 9 in 10.</p>
+            <p>The burn rate is the largest \(K\), to the nearest $100, that never hits zero in at least that fraction of markets. If a line reaches the floor, that fraction of markets had already run out.</p>
+      
+          </details>
+          <details class="topic">
+            <summary>How much to save</summary>
+                  <p>The top card holds spending fixed at \(K\) and answers two things: how much to put in the 401(k) this year, and what that leaves for later years.</p>
+            <p>At each working age the page asks: from the balance you have, what share \(q\) of pay, saved every year from now until you retire, lasts in 9 of 10 futures (or 3 of 4, or half, from the buttons)? This year's amount is that \(q\) of this year's pay, through the same caps, catch-up, Roth, and mega backdoor rules as above.</p>
+                  <p>Then a year passes and the question is asked again from the new balance.</p>
+            <p>The bars walk typical markets: at every age the balance has grown like the middle of all histories, half did better and half worse, about 3.7% a year after inflation.</p>
+            <p>The dashed line walks below-average markets, where 3 in 4 histories did better, about 1.8% a year. The thin line is what you save now, for comparison.</p>
+                  <p>Planning for a bad market while a typical one arrives leaves you ahead, so near retirement the amount falls fast and reaches zero: your balance alone lasts. In your 30s and 40s it can climb a little first.</p>
+            <p>That is when your balance is large and still has decades of market ahead of it, so the most money is exposed to a bad stretch. Below-average markets keep the amount higher for longer.</p>
+                  <p>Every age faces the same futures: each history's first years for the working years left, then its retirement years. This card reads a cutoff every year, so it draws 2,000 histories instead of 280, and its amount can differ from the verdict above by a point of pay or so. A deposit made \(j\) years from now reaches retirement multiplied by</p>
+                  <div class="math">\[ g_j = \left(1 + \tfrac{1}{2} r_j\right) \prod_{i>j} (1 + r_i) \]</div>
+                  <p>the same mid-year rule as the balance chart, so the pre-tax and Roth pockets at retirement are sums.</p>
+            <p>Whether a history lasts depends only on those two pockets, so the page finds each history's smallest lasting balance once per pre-tax share on a 0.1 grid and interpolates between.</p>
+            <p>Shares are searched in quarter-percent steps, and replays against the full year-by-year simulation agree.</p>
+            <p>Each year's amount still wobbles a little with the sample, so the bars and schedule use a 5-year average that narrows at the ends; this year's amount is exactly this year's.</p>
+            <p>The take-home share is what the deposit costs out of pay after income and payroll tax; a pre-tax deposit costs less than its size, because it lowers income tax.</p>
 
-      <h3>Today's dollars</h3>
-      <p>\(n\) is the stock return you type and \(\pi\) is inflation. The target real return is</p>
-      <div class="math">\[ r = \frac{1+n}{1+\pi} - 1 \]</div>
-      <p>\(\tilde r\) is that historical year's real total return and \(\bar r\) is the average of those years. The block is shifted so the mean matches what you typed, then clamped:</p>
-      <div class="math">\[ r_y = \mathrm{clamp}\!\left(\tilde r_{b(y)} + (r - \bar r),\; -0.7,\; 1.2\right) \]</div>
-      <p>\(r\) is the average year, the arithmetic mean. Wealth multiplies the years together, so it grows at the geometric mean instead, about half the variance lower. With these years' 19% volatility that is roughly two points a year:</p>
-      <div class="math">\[ r_{\text{compound}} = \exp\!\Big(\tfrac{1}{98}\textstyle\sum_y \ln(1+r_y)\Big) - 1 \;\approx\; r - \tfrac{\sigma^2}{2} \]</div>
-      <p>A straight 7.9% every year would be the optimistic version of this chart. The same average, with 1931 and 1974 and 2008 still in the deck, leaves a lower balance. Drawing a return each year instead of each month changes a lifetime very little next to whether a crash lands early in retirement.</p>
-
-      <h3>While you work</h3>
-      <p>\(S_0\) is salary today, \(g\) is the raise above inflation, and \(p\) is the fraction of pay set aside before tax. This is a 401(k), not an IRA. The 2026 IRA limit is $7,500, and that is not the cap here. \(\mathrm{cap}(a)\) is the 2026 workplace limit at that age, held flat in today's dollars. Elective deferrals are $24,500 and follow the pre-tax or Roth button. From 50 the catch-up adds $8,000, or $11,250 at ages 60 through 63. Pay over $150,000 makes that catch-up Roth even if the button says pre-tax. Mega backdoor fills what is left of the $72,000 annual-additions limit with Roth money, and it assumes the employer contributes nothing. The deposit cannot exceed that year's pay.</p>
-      <p>A pre-tax dollar of pay goes in whole. A Roth dollar is taxed first, so a dollar of pay buys \(1-t\) of Roth, where \(t\) is the federal plus California marginal rate on that year's wages. That keeps the two buttons fair. Roth and pre-tax come out equal when \(t\) is the same now and in retirement, because \(X(1-t_0)(1+r)^n = X(1+r)^n(1-t_1)\) when \(t_0 = t_1\). Without the \(1-t\), Roth at the same percent would quietly save more. The pay set aside fills each bucket in order: elective deferral, catch-up, then mega backdoor.</p>
-      <div class="math">\[
-        C_y = \min\!\left(\text{pre-tax pay} + (1-t)\,\text{Roth pay},\; \mathrm{cap}(a)\right),\quad \text{pay used} \le S_0(1+g)^y \, p
-      \]</div>
-      <p>That total is then split into the pre-tax and Roth pockets. A full working year adds the contribution at mid-year:</p>
-      <div class="math">\[
-        B_{y+1} = B_y(1+r_y) + C_y\!\left(1 + \tfrac{1}{2} r_y\right)
-      \]</div>
-
-      <h3>After you retire</h3>
-      <p>Spending is what you keep, not what leaves the account. It starts at what you live on now, with housing swapped for your home in retirement, plus any change you type. \(K\) is that after-tax amount. \(SS\) is Social Security once it has started. \(W\) is the withdrawal that still leaves \(K\), and only the pre-tax share of \(W\) is ordinary income:</p>
-      <div class="math">\[ W + SS - \mathrm{Tax}(f W, SS) = K \]</div>
-      <p>\(f\) is the pre-tax share of the balance that year. Withdrawals come out of the pre-tax and Roth pockets in proportion. A Roth withdrawal is left out of income, which assumes you are \(59\tfrac{1}{2}\) and the account is five years old. California does not tax Social Security. Up to 85% of the benefit can be taxed federally. The $25,000 and $34,000 thresholds ($32,000 and $44,000 married) are fixed in law and never indexed, so in today's dollars they shrink with inflation every year, and more of the benefit is taxed the later you claim. Brackets are tax year 2026 and stay put, because the chart is already in today's dollars. The federal standard deduction is $16,100 single or $32,200 married, plus $2,050 single or $1,650 per spouse married from the year you turn 65. The extra $6,000 senior deduction ends after 2028, so it is left out. California uses a $5,900 or $11,800 standard deduction, the exemption credit, and another $158 per person from the year you turn 65. Those credits phase out at high income and do not offset the 1% mental-health tax above $1 million of taxable income. Married means both spouses are the age on the slider. No payroll tax on the withdrawal, no Medicare premium surcharge, and no other income. Required minimum distributions are not forced.</p>
-      <p>A full retired year takes the withdrawal at mid-year. \(U\) is Social Security not needed that year. It is added to the Roth pocket, so it is not taxed a second time:</p>
-      <div class="math">\[
-        \begin{gathered}
-          B_{y+1} = \max\!\left(0,\; B_y - \tfrac{1}{2} W\right)(1+r_y) \\
-          -\; \tfrac{1}{2} W + U
-        \end{gathered}
-      \]</div>
-
-      <h3>The lines</h3>
-      <p>The lines are not rates, and none is one person's life. At each age they are a cutoff across the 280 balances: the level 9 in 10 histories beat, and the level 3 in 4 beat. Your spending is checked against all 280: the verdict counts how many never run out, and the fix is the retirement age or save rate that gets that count to 252, 9 in 10. The burn rate is the largest \(K\), to the nearest $100, that never hits zero in at least that fraction of markets. If a line reaches the floor, that fraction of markets had already run out.</p>
-      <h3>How much to save</h3>
-      <p>The top card holds spending fixed at \(K\) and answers two things: how much to put in the 401(k) this year, and what that leaves for later years. At each working age the page asks: from the balance you have, what share \(q\) of pay, saved every year from now until you retire, lasts in 9 of 10 futures (or 3 of 4, or half, from the buttons)? This year's amount is that \(q\) of this year's pay, through the same caps, catch-up, Roth, and mega backdoor rules as above.</p>
-      <p>Then a year passes and the question is asked again from the new balance. The bars walk typical markets: at every age the balance has grown like the middle of all histories, half did better and half worse, about 3.7% a year after inflation. The dashed line walks below-average markets, where 3 in 4 histories did better, about 1.8% a year. The thin line is what you save now, for comparison.</p>
-      <p>Planning for a bad market while a typical one arrives leaves you ahead, so near retirement the amount falls fast and reaches zero: your balance alone lasts. In your 30s and 40s it can climb a little first. That is when your balance is large and still has decades of market ahead of it, so the most money is exposed to a bad stretch. Below-average markets keep the amount higher for longer.</p>
-      <p>Every age faces the same futures: each history's first years for the working years left, then its retirement years. This card reads a cutoff every year, so it draws 2,000 histories instead of 280, and its amount can differ from the verdict above by a point of pay or so. A deposit made \(j\) years from now reaches retirement multiplied by</p>
-      <div class="math">\[ g_j = \left(1 + \tfrac{1}{2} r_j\right) \prod_{i>j} (1 + r_i) \]</div>
-      <p>the same mid-year rule as the balance chart, so the pre-tax and Roth pockets at retirement are sums. Whether a history lasts depends only on those two pockets, so the page finds each history's smallest lasting balance once per pre-tax share on a 0.1 grid and interpolates between. Shares are searched in quarter-percent steps, and replays against the full year-by-year simulation agree. Each year's amount still wobbles a little with the sample, so the bars and schedule use a 5-year average that narrows at the ends; this year's amount is exactly this year's. The take-home share is what the deposit costs out of pay after income and payroll tax; a pre-tax deposit costs less than its size, because it lowers income tax.</p>
-
-      <p>The median is noted in the cards for fun, not drawn, and not to plan on. Spending it supports runs out in half of markets, and it isn't the average either: wealth multiplies, so a few lucky markets pull the average above where most end. Plan from the bad outcomes you would actually live through. The 9-in-10 number is the one Fidelity's planner uses.</p>
-      <p>The draws follow the historical success-rate method in Bengen (1994) and the Trinity study, and the block bootstrap used in later work: real multi-year stretches, not a bell curve. Those papers also mark the limit of this page. It uses only US stocks from 1928. Once other countries are included, the spending that survives is lower. The 5-year block length is a choice, not a law.</p>
-      <p>Left out: fees, an employer match, bonds, required minimum distributions, any pension besides the Social Security number, and the chance that future stocks do worse than 1928–2025 even after you lower the average. Not a quote, and not tax or investment advice.</p>
-    </details>
-  </section>
+                  <p>The median is noted in the cards for fun, not drawn, and not to plan on.</p>
+            <p>Spending it supports runs out in half of markets, and it isn't the average either: wealth multiplies, so a few lucky markets pull the average above where most end. Plan from the bad outcomes you would actually live through.</p>
+            <p>The 9-in-10 number is the one Fidelity's planner uses.</p>
+                  <p>The draws follow the historical success-rate method in Bengen (1994) and the Trinity study, and the block bootstrap used in later work: real multi-year stretches, not a bell curve. Those papers also mark the limit of this page.</p>
+            <p>It uses only US stocks from 1928. Once other countries are included, the spending that survives is lower. The 5-year block length is a choice, not a law.</p>
+                  <p>Left out: fees, an employer match, bonds, required minimum distributions, any pension besides the Social Security number, and the chance that future stocks do worse than 1928–2025 even after you lower the average. Not a quote, and not tax or investment advice.</p>
+    
+          </details>
+        </div>
+      </details>
+    </section>
+  </div>
 </main>
 
 <footer class="wrap">
-  <p>Historical stock years, not a smooth average. The cautious number is the one Fidelity plans from. Not tax or investment advice.</p>
+  <p>Real stock years since 1928, not a smooth average. Estimates, not tax or investment advice.</p>
 </footer>
 
+<script src="js/page.js?v=1"></script>
 <script src="js/knobs.js?v=2"></script>
-<script type="module" src="js/retirement.js?v=31"></script>
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-  if (!window.renderMathInElement) return;
-  renderMathInElement(document.body, {
-    delimiters: [
-      { left: "\\[", right: "\\]", display: true },
-      { left: "\\(", right: "\\)", display: false }
-    ],
-    throwOnError: false
-  });
-});
-</script>
+<script type="module" src="js/retirement.js?v=32"></script>
 </body>
 </html>

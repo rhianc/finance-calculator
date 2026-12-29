@@ -464,13 +464,20 @@ let coverCache = null;
 
 function cachedCover(spend, ss, filing, share, age, deflate = 1) {
   if (!coverCache) return coverSpend(spend, ss, filing, share, age, deflate);
-  const key = spend + "|" + ss + "|" + filing + "|" + Math.round(age) + "|" + Math.round(share * 1000) + "|" + Math.round(deflate * 1e4);
-  let hit = coverCache.get(key);
-  if (!hit) {
-    hit = coverSpend(spend, ss, filing, Math.round(share * 1000) / 1000, age, deflate);
-    coverCache.set(key, hit);
+  // Asked millions of times, so it is found by numbers: spending, then age, then the few cases at that age.
+  let ages = coverCache.get(spend);
+  if (!ages) coverCache.set(spend, (ages = []));
+  const at = Math.round(age);
+  const scale = Math.round(deflate * 1e4);
+  const cases = ages[at] || (ages[at] = []);
+  let found = null;
+  for (let i = 0; i < cases.length && !found; i++) {
+    const c = cases[i];
+    if (c.ss === ss && c.scale === scale && c.filing === filing) found = c;
   }
-  return hit;
+  if (!found) cases.push((found = { ss, scale, filing, shares: new Array(1001) }));
+  const step = Math.round(share * 1000);
+  return found.shares[step] || (found.shares[step] = coverSpend(spend, ss, filing, step / 1000, age, deflate));
 }
 
 function yearRates(input, years) {

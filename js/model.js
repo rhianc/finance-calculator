@@ -243,6 +243,9 @@
   function project(raw) {
     var input = normalize(raw);
     var path = raw && raw.path;
+    // The price map needs only some months. Valuing and taxing a sale is the slow part, so it can skip the rest.
+    var every = raw && raw.marksEvery || 1;
+    var costs = null;
     var homeLevel = 1;
     var rentLevel = 1;
     var nLoan = Math.round(input.years * 12);
@@ -382,7 +385,7 @@
         if (balance < 0.005) balance = 0;
       }
 
-      var costs = monthCosts(input, yearAt);
+      if (m % 12 === 0) costs = monthCosts(input, yearAt);
       if (path) {
         costs.rent = input.rentMonth * rentLevel;
         if (input.taxGrowth === 'market') costs.propertyTax = price * homeLevel * input.propertyTaxRate / 12;
@@ -455,13 +458,13 @@
           saltCap: salt
         };
       }
-      points.push(mark(m + 1));
+      if ((m + 1) % every === 0 || m + 1 === nHor) points.push(mark(m + 1));
     }
 
     var crossoverMonth = null;
     for (var i = 0; i < points.length; i++) {
       if (points[i].houseReal >= points[i].rentReal) {
-        crossoverMonth = i;
+        crossoverMonth = points[i].month;
         break;
       }
     }

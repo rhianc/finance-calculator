@@ -4,289 +4,172 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="Where buying beats renting, by home price and year, then the monthly payment.">
+<meta name="description" content="Whether to buy a home or rent and invest the difference, with the odds.">
 <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e0c" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <title>Buy or rent?</title>
-<link rel="stylesheet" href="css/styles.css?v=41">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<link rel="stylesheet" href="css/styles.css?v=42">
 </head>
 <body>
 <header class="wrap">
   <nav class="pages" aria-label="Which comparison">
-    <a href="index.html?v=18" aria-current="page">Live in it</a>
-    <a href="rental.html?v=18">Rent it out</a>
-    <a href="retirement.html?v=18">Retire</a>
+    <a href="index.html?v=19" aria-current="page">Live in it</a>
+    <a href="rental.html?v=19">Rent it out</a>
+    <a href="retirement.html?v=19">Retire</a>
   </nav>
-  <p class="eyebrow">Primary residence</p>
   <h1>Buy or rent?</h1>
-  <p class="lede">Compare buying a home with renting it and investing the difference.</p>
+  <p class="lede">Buy a home, or rent it and invest the difference.</p>
 </header>
 
-<main class="wrap stack">
+<main class="wrap layout">
   <div class="stick-scope">
-  <section class="stage card" aria-label="Where buying and renting tie, by price and year">
-    <p class="plot-name">Buy vs rent net worth</p>
-    <div id="crossoverChart" class="crossover" role="img" aria-label="Crossover map of buying versus renting by home price and year"></div>
-  </section>
-
-  <section class="card" aria-label="What you can move">
-    <div class="surplus" id="stat-odds" aria-live="polite"></div>
-    <p class="fine" id="stat-odds-line"></p>
-    <p class="fine neg" id="stat-carry" hidden></p>
-    <p class="fine" id="stat-rent" hidden></p>
-    <div class="sliders">
-      <div class="slider">
-        <div class="slider-row">
-          <label for="rent-out">Rent</label>
-          <span class="knob-read">
-            <input class="knob-num" id="rent-out" data-for="rent" data-kind="usd" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Monthly rent in dollars" value="$3,650">
-          </span>
+    <section class="card stage" aria-label="Who is ahead, by price and year">
+      <p class="plot-name">Who is ahead, by price and years you stay</p>
+      <div id="crossoverChart" class="crossover" role="img" aria-label="Map of buying against renting by home price and year"></div>
+    </section>
+    <section class="card answer" aria-label="The answer">
+      <div class="surplus" id="stat-odds" aria-live="polite"></div>
+      <table class="vs">
+        <thead><tr><td></td><th scope="col">Buy</th><th scope="col">Rent</th></tr></thead>
+        <tbody id="vs-body"></tbody>
+      </table>
+      <p class="fine" id="vs-note"></p>
+      <p class="flag" id="stat-carry" hidden></p>
+      <p class="flag" id="stat-rent" hidden></p>
+      <p class="flag" id="stat-note" hidden></p>
+    </section>
+    <section class="card controls" aria-label="What you can change">
+      <div class="sliders">
+        <div class="slider">
+          <div class="slider-row">
+            <label for="rent-out">Rent</label>
+            <span class="knob-read">
+              <input class="knob-num" id="rent-out" data-for="rent" data-kind="usd" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Monthly rent in dollars" value="$3,650">
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="rent" type="range" min="500" max="5000" step="25" value="3650">
+          </div>
         </div>
-        <div class="vrange">
-          <input id="rent" type="range" min="500" max="5000" step="25" value="3650">
+        <div class="slider">
+          <div class="slider-row">
+            <label for="home-price-out">Price</label>
+            <span class="knob-read">
+              <input class="knob-num" id="home-price-out" data-for="home-price" data-kind="k" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Home price in thousands of dollars" value="$500k">
+              <span class="knob-suffix">k</span>
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="home-price" type="range" min="100000" max="1500000" step="25000" value="500000">
+          </div>
         </div>
-      </div>
-      <div class="slider">
-        <div class="slider-row">
-          <label for="loan-rate-out">Rate</label>
-          <span class="knob-read">
-            <input class="knob-num" id="loan-rate-out" data-for="loan-rate" data-kind="pct" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Loan rate in percent" value="7.2%">
-            <span class="knob-suffix">%</span>
-          </span>
+        <div class="slider">
+          <div class="slider-row">
+            <label for="down-pct-out">Down</label>
+            <span class="knob-read">
+              <input class="knob-num" id="down-pct-out" data-for="down-pct" data-kind="pct" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Down payment in percent" value="20%">
+              <span class="knob-suffix">%</span>
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="down-pct" type="range" min="0" max="100" step="1" value="20">
+          </div>
         </div>
-        <div class="vrange">
-          <input id="loan-rate" type="range" min="2" max="12" step="0.05" value="7.2">
+        <div class="slider">
+          <div class="slider-row">
+            <label for="loan-rate-out">Rate</label>
+            <span class="knob-read">
+              <input class="knob-num" id="loan-rate-out" data-for="loan-rate" data-kind="pct" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Loan rate in percent" value="7.2%">
+              <span class="knob-suffix">%</span>
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="loan-rate" type="range" min="2" max="12" step="0.05" value="7.2">
+          </div>
         </div>
-      </div>
-      <div class="slider">
-        <div class="slider-row">
-          <label for="home-price-out">Price</label>
-          <span class="knob-read">
-            <input class="knob-num" id="home-price-out" data-for="home-price" data-kind="k" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Home price in thousands of dollars" value="$500k">
-            <span class="knob-suffix">k</span>
-          </span>
-        </div>
-        <div class="vrange">
-          <input id="home-price" type="range" min="100000" max="1500000" step="25000" value="500000">
-        </div>
-      </div>
-      <div class="slider">
-        <div class="slider-row">
-          <label for="down-pct-out">Down</label>
-          <span class="knob-read">
-            <input class="knob-num" id="down-pct-out" data-for="down-pct" data-kind="pct" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Down payment in percent" value="20%">
-            <span class="knob-suffix">%</span>
-          </span>
-        </div>
-        <div class="vrange">
-          <input id="down-pct" type="range" min="0" max="100" step="1" value="20">
-        </div>
-      </div>
-    </div>
-    <p class="fine">The renter invests whatever owning would have cost that month. Everything else stays put.</p>
-    <p class="fine" id="stat-note" hidden></p>
-    <div class="actions">
-      <button type="button" class="textbtn" id="copy-link">Copy link</button>
-      <a class="textbtn" id="redfin-link" target="_blank" rel="noopener" href="https://www.redfin.com/state/California/filter/min-price=450k,max-price=550k">See these homes on Redfin</a>
-    </div>
-
-    <div class="fields">
-      <div class="field">
-        <label for="income">Income</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="income" inputmode="decimal" autocomplete="off" value="300,000">
-          <span class="unit">/yr</span>
-        </div>
-      </div>
-      <div class="field">
-        <label for="filing">Filing</label>
-        <select id="filing" class="bare">
-          <option value="mfj" selected>Joint</option>
-          <option value="single">Single</option>
-        </select>
-      </div>
-      <div class="field span-2">
-        <label for="state">State</label>
-        <select id="state" class="bare">
-          <option value="CA" data-rate="1.10" data-growth="prop13" selected>California, new purchase</option>
-        </select>
-      </div>
-      <div class="field span-2">
-        <label for="city">City</label>
-        <select id="city" class="bare">
-          <option value="">Statewide</option>
-        </select>
-      </div>
-      <p class="hint span-2" id="income-hint"></p>
-      <div class="field">
-        <label for="cash">Savings outside retirement</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="cash" inputmode="decimal" autocomplete="off" value="150,000">
+        <div class="slider">
+          <div class="slider-row">
+            <label for="horizon-out">You stay</label>
+            <span class="knob-read">
+              <input class="knob-num" id="horizon-out" data-for="horizon" data-kind="usd" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Years you stay" value="30 years">
+            </span>
+          </div>
+          <div class="vrange">
+            <input id="horizon" type="range" min="1" max="40" step="1" value="30">
+          </div>
         </div>
       </div>
-      <div class="field">
-        <label for="debts">Car, student, card payments</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="debts" inputmode="decimal" autocomplete="off" value="0">
-          <span class="unit">/mo</span>
+      <div class="fields place">
+        <div class="field">
+          <label for="state">State</label>
+          <select id="state" class="bare">
+            <option value="CA" data-rate="1.10" data-growth="prop13" selected>California</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="city">City</label>
+          <select id="city" class="bare">
+            <option value="">Statewide</option>
+          </select>
         </div>
       </div>
-      <div class="field">
-        <label for="spend">Living costs besides housing</label>
-        <div class="control">
-          <span class="unit prefix">$</span>
-          <input id="spend" inputmode="decimal" autocomplete="off" value="4,000">
-          <span class="unit">/mo</span>
-        </div>
-      </div>
-      <div class="field">
-        <label for="refi">When rates drop</label>
-        <select id="refi" class="bare">
-          <option value="auto" selected>Refinance</option>
-          <option value="never">Keep the loan</option>
-        </select>
-      </div>
-      <p class="hint span-2" id="refi-hint"></p>
-      <div class="field">
-        <label for="basis">Growth rates</label>
-        <select id="basis" class="bare">
-          <option value="forecast" selected>Forecast</option>
-          <option value="history">Last 35 years</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="exit">At the end</label>
-        <select id="exit" class="bare">
-          <option value="sell" selected>Sell everything</option>
-          <option value="keep">Keep it all</option>
-        </select>
-      </div>
-      <p class="hint span-2" id="basis-hint"></p>
-
-      <details class="span-2 fold">
-        <summary>Typical assumptions</summary>
+      <details class="fold" id="you">
+        <summary><span>Your money</span><span class="a" id="you-a"></span></summary>
         <div class="fields">
           <div class="field">
-            <label for="stock-return">Stock return, expected, nominal</label>
+            <label for="income">Income</label>
             <div class="control">
-              <input id="stock-return" type="number" min="-20" max="20" step="0.1" value="7.9" inputmode="decimal">
-              <span class="unit">%/yr</span>
+              <span class="unit prefix">$</span>
+              <input id="income" inputmode="decimal" autocomplete="off" value="300,000">
+              <span class="unit">/yr</span>
             </div>
           </div>
           <div class="field">
-            <label for="stock-vol">Stock volatility</label>
+            <label for="filing">Filing</label>
+            <select id="filing" class="bare">
+              <option value="mfj" selected>Joint</option>
+              <option value="single">Single</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cash">Savings, not retirement</label>
             <div class="control">
-              <input id="stock-vol" type="number" min="0" max="60" step="1" value="19" inputmode="decimal">
-              <span class="unit">%/yr</span>
+              <span class="unit prefix">$</span>
+              <input id="cash" inputmode="decimal" autocomplete="off" value="150,000">
             </div>
           </div>
           <div class="field">
-            <label for="inflation">Inflation</label>
+            <label for="debts">Debt payments</label>
             <div class="control">
-              <input id="inflation" type="number" min="0" max="15" step="0.1" value="2.2" inputmode="decimal">
-              <span class="unit">%/yr</span>
+              <span class="unit prefix">$</span>
+              <input id="debts" inputmode="decimal" autocomplete="off" value="0">
+              <span class="unit">/mo</span>
             </div>
           </div>
           <div class="field">
-            <label for="drag">Investment tax drag</label>
+            <label for="spend">Living costs, no housing</label>
             <div class="control">
-              <input id="drag" type="number" min="0" max="10" step="0.1" value="0.4" inputmode="decimal">
-              <span class="unit">%/yr</span>
+              <span class="unit prefix">$</span>
+              <input id="spend" inputmode="decimal" autocomplete="off" value="4,000">
+              <span class="unit">/mo</span>
             </div>
           </div>
-          <div class="field">
-            <label for="horizon">Comparison length</label>
-            <div class="control">
-              <input id="horizon" type="number" min="1" max="40" step="1" value="30" inputmode="numeric">
-              <span class="unit">yrs</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="loan-years">Term</label>
-            <div class="control">
-              <input id="loan-years" type="number" min="1" max="40" step="1" value="30" inputmode="numeric">
-              <span class="unit">yrs</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="rate-drop">What if: rates fall by</label>
-            <div class="control">
-              <input id="rate-drop" type="number" min="0" max="10" step="0.25" value="2" inputmode="decimal">
-              <span class="unit">points</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="rate-year">What if: in year</label>
-            <div class="control">
-              <input id="rate-year" type="number" min="2" max="30" step="1" value="3" inputmode="numeric">
-            </div>
-          </div>
-          <div class="field">
-            <label for="ins-growth">Insurance grows above inflation by</label>
-            <div class="control">
-              <input id="ins-growth" type="number" min="0" max="20" step="0.5" value="2" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="hoa">HOA</label>
-            <div class="control">
-              <input id="hoa" inputmode="decimal" autocomplete="off" value="0">
-              <span class="unit">$/mo</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="pmi-rate">PMI rate</label>
-            <div class="control">
-              <input id="pmi-rate" type="number" min="0" max="3" step="0.05" value="0.60" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="closing">Buyer closing costs</label>
-            <div class="control">
-              <input id="closing" type="number" min="0" max="10" step="0.1" value="2" inputmode="decimal">
-              <span class="unit">%</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="selling">Cost to sell</label>
-            <div class="control">
-              <input id="selling" type="number" min="0" max="10" step="0.1" value="6" inputmode="decimal">
-              <span class="unit">%</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="other-itemized">Other itemized deductions</label>
-            <div class="control">
-              <input id="other-itemized" inputmode="decimal" autocomplete="off" value="0">
-              <span class="unit">$/yr</span>
-            </div>
-          </div>
-          <p class="hint span-2" id="stock-hint">7.9% is the building-block forecast: dividends plus real earnings growth, valuations held flat, plus expected inflation. A typical path compounds below the expected return, so the stocks grow at the rate shown here, then the drag comes off.</p>
-          <p class="hint span-2">PMI is charged until the balance reaches 80% of the price, when you can ask to cancel it. By law it ends on its own at 78%. Drag is the tax on dividends each year, about 0.4% for an index fund at a high California rate. Costs step up with inflation each year.</p>
+          <p class="hint span-2" id="income-hint"></p>
         </div>
       </details>
-
-      <details class="span-2 fold">
-        <summary>Follows your choices</summary>
+      <details class="fold" id="home">
+        <summary><span>Costs of this home</span><span class="a" id="home-a"></span></summary>
         <div class="fields">
           <div class="field">
-            <label for="home-app">Home appreciation, nominal</label>
+            <label for="home-app">Home growth</label>
             <div class="control">
               <input id="home-app" type="number" min="-10" max="20" step="0.01" value="4.14" inputmode="decimal">
               <span class="unit">%/yr</span>
             </div>
           </div>
           <div class="field">
-            <label for="rent-growth">Rent growth, nominal</label>
+            <label for="rent-growth">Rent growth</label>
             <div class="control">
               <input id="rent-growth" type="number" min="-10" max="20" step="0.01" value="4.14" inputmode="decimal">
               <span class="unit">%/yr</span>
@@ -307,325 +190,486 @@
             </div>
           </div>
           <div class="field">
-            <label for="tax-rate">Property tax rate</label>
+            <label for="tax-rate">Property tax</label>
             <div class="control">
               <input id="tax-rate" type="number" min="0" max="5" step="0.01" value="1.10" inputmode="decimal">
               <span class="unit">%/yr</span>
             </div>
           </div>
           <div class="field">
-            <label for="tax-growth">How the tax bill grows</label>
+            <label for="tax-growth">Tax bill grows</label>
             <select id="tax-growth" class="bare">
-              <option value="prop13" selected>California cap, 2% a year</option>
-              <option value="market">With the home's value</option>
+              <option value="prop13" selected>2% cap</option>
+              <option value="market">With value</option>
               <option value="inflation">With inflation</option>
             </select>
           </div>
           <div class="field">
-            <label for="other-salt">State and local income tax</label>
+            <label for="other-salt">State income tax</label>
             <div class="control">
               <input id="other-salt" inputmode="decimal" autocomplete="off" value="19,441">
               <span class="unit">$/yr</span>
             </div>
           </div>
           <div class="field">
-            <label for="down-amt">Down payment amount</label>
+            <label for="down-amt">Down payment</label>
             <div class="control">
               <span class="unit prefix">$</span>
               <input id="down-amt" inputmode="decimal" autocomplete="off" value="100,000">
             </div>
           </div>
-          <p class="hint span-2" id="app-hint"></p>
-          <p class="hint span-2" id="rent-growth-hint"></p>
-          <p class="hint span-2" id="tax-hint"></p>
-          <p class="hint span-2" id="cost-hint"></p>
-          <p class="hint span-2" id="tax-readout"></p>
-          <p class="hint span-2">Filled in from the place, price, income, and growth rates. A change here sticks until you change one of those.</p>
+          <p class="hint span-2">Filled in for the place and price. A change sticks until you change one of those.</p>
+          <details class="why span-2">
+            <summary>Where these come from</summary>
+            <p class="hint" id="app-hint"></p>
+            <p class="hint" id="rent-growth-hint"></p>
+            <p class="hint" id="tax-hint"></p>
+            <p class="hint" id="cost-hint"></p>
+            <p class="hint" id="tax-readout"></p>
+          </details>
         </div>
       </details>
-    </div>
-  </section>
+      <details class="fold" id="assume">
+        <summary><span>Assumptions</span><span class="a" id="assume-a"></span></summary>
+        <div class="fields">
+          <div class="field">
+            <label for="basis">Growth rates</label>
+            <select id="basis" class="bare">
+              <option value="forecast" selected>Forecast</option>
+              <option value="history">Last 35 years</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="exit">At the end</label>
+            <select id="exit" class="bare">
+              <option value="sell" selected>Sell</option>
+              <option value="keep">Keep</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="refi">When rates drop</label>
+            <select id="refi" class="bare">
+              <option value="auto" selected>Refinance</option>
+              <option value="never">Keep the loan</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="loan-years">Loan length</label>
+            <div class="control">
+              <input id="loan-years" type="number" min="1" max="40" step="1" value="30" inputmode="numeric">
+              <span class="unit">yrs</span>
+            </div>
+          </div>
+          <p class="hint span-2" id="basis-hint"></p>
+          <p class="hint span-2" id="refi-hint"></p>
+          <div class="field">
+            <label for="stock-return">Stock return</label>
+            <div class="control">
+              <input id="stock-return" type="number" min="-20" max="20" step="0.1" value="7.9" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="stock-vol">Stock swings</label>
+            <div class="control">
+              <input id="stock-vol" type="number" min="0" max="60" step="1" value="19" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="inflation">Inflation</label>
+            <div class="control">
+              <input id="inflation" type="number" min="0" max="15" step="0.1" value="2.2" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="drag">Tax on dividends</label>
+            <div class="control">
+              <input id="drag" type="number" min="0" max="10" step="0.1" value="0.4" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ins-growth">Insurance, over inflation</label>
+            <div class="control">
+              <input id="ins-growth" type="number" min="0" max="20" step="0.5" value="2" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="hoa">HOA</label>
+            <div class="control">
+              <input id="hoa" inputmode="decimal" autocomplete="off" value="0">
+              <span class="unit">$/mo</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="pmi-rate">PMI</label>
+            <div class="control">
+              <input id="pmi-rate" type="number" min="0" max="3" step="0.05" value="0.60" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="closing">Closing costs</label>
+            <div class="control">
+              <input id="closing" type="number" min="0" max="10" step="0.1" value="2" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="selling">Cost to sell</label>
+            <div class="control">
+              <input id="selling" type="number" min="0" max="10" step="0.1" value="6" inputmode="decimal">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="other-itemized">Other deductions</label>
+            <div class="control">
+              <input id="other-itemized" inputmode="decimal" autocomplete="off" value="0">
+              <span class="unit">$/yr</span>
+            </div>
+          </div>
+          <details class="why span-2">
+            <summary>Where these come from</summary>
+            <p class="hint" id="stock-hint"></p>
+            <p class="hint">PMI is charged until the balance reaches 80% of the price, when you can ask to cancel it. By law it ends on its own at 78%. Drag is the tax on dividends each year, about 0.4% for an index fund at a high California rate. Costs step up with inflation each year.</p>
+          </details>
+        </div>
+      </details>
+      <div class="actions">
+        <button type="button" class="textbtn" id="copy-link">Copy link</button>
+        <a class="textbtn" id="redfin-link" target="_blank" rel="noopener" href="https://www.redfin.com/state/California/filter/min-price=450k,max-price=550k">See homes on Redfin</a>
+      </div>
+    </section>
   </div>
-
-  <section class="card" aria-labelledby="odds-heading">
-    <h2 id="odds-heading">The odds</h2>
-    <p class="section-lead">How often buying leaves you with more, by how long you stay. Stocks, home prices, rents, and mortgage rates all vary, and the forecasts can be wrong.</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">You stay</th><th scope="col">Buying wins</th><th scope="col">Kelly says</th><th scope="col">Buy, 8 in 10 land in</th><th scope="col">Rent, 8 in 10 land in</th></tr></thead>
-        <tbody id="odds-body"></tbody>
-        <caption>Net worth, from the savings you start with, in today's dollars after tax. Kelly compares average log wealth, so a ruinous outcome counts for more than a great one.</caption>
-      </table>
-    </div>
-
-    <h3>What has to be true</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">If only this changed</th><th scope="col">Now</th><th scope="col">Kelly says buy at</th></tr></thead>
-        <tbody id="tip-body"></tbody>
-      </table>
-    </div>
-
-    <h3>What if</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">What happens</th><th scope="col">Buying wins</th><th scope="col">Kelly says</th></tr></thead>
-        <tbody id="if-body"></tbody>
-        <caption>One change at a time, on top of the ordinary ups and downs. A 6% chance of moving each year means half have moved by year 12, about how long a typical owner has been in their home.</caption>
-      </table>
-    </div>
-
-    <h3>What could bite you</h3>
-    <ul class="left-out">
-      <li>Moving early. A job, a divorce, or a baby can cut the stay short, and the first years are where buying loses. Judge by the shortest stay you can picture, not the longest.</li>
-      <li>Counting on a refinance. Rates often fall when jobs are being lost and prices are down, and a lender wants a paycheck and some equity. Buy only if you can live with the first payment for good.</li>
-      <li>A loan that is not a plain fixed one. An adjustable rate or a temporary buydown can jump after a few years.</li>
-      <li>Renting without investing. The renter's side only works if the difference is invested every month, through crashes. If you would spend it, buying is ahead by more than this shows.</li>
-      <li>One house, one town. Your home, your job, and your savings can all fall together.</li>
-      <li>Insurance that jumps or is cancelled, and a flood or quake that a standard policy leaves out.</li>
-    </ul>
-  </section>
-
-  <section class="card" aria-labelledby="carry-heading">
-    <h2 id="carry-heading">Can you carry it</h2>
-    <p class="section-lead">Good odds do not help if you are forced out early. Check this before the odds.</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Test</th><th scope="col">You</th><th scope="col">Pass?</th></tr></thead>
-        <tbody id="carry-body"></tbody>
-      </table>
-    </div>
-    <p class="fine" id="carry-most"></p>
-    <p class="hint">Take-home pay is after federal, state, and payroll tax, and is an estimate. Fannie Mae allows debts up to 45% of income when a person reviews the loan and 50% when its software does; other lenders differ. A preapproval letter is the real test.</p>
-
-    <h3>How much to put down</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">How you pay</th><th scope="col">Savings left</th><th scope="col">Buying wins</th><th scope="col">Kelly value</th></tr></thead>
-        <tbody id="pay-body"></tbody>
-      </table>
-    </div>
-    <p class="hint" id="pay-note"></p>
-    <p class="hint">The 15-year loan is set 0.6 points under yours, the gap in Freddie Mac's survey of December 24, 2026. Less than 20% down adds PMI until you owe 80% of the price. Ways your savings cannot cover are left out.</p>
-
-    <h3>Before you sign</h3>
-    <ul class="left-out">
-      <li>Put real numbers in: the lender's quoted rate and fees, an insurance quote for that address, and the tax a new owner will pay, not the seller's bill.</li>
-      <li>Find what a home like it actually rents for. That number moves the answer the most.</li>
-      <li>Get quotes from at least three lenders on the same day. Points paid up front are lost if you refinance or move.</li>
-      <li>Pay for the inspection and a sewer scope. Look up flood, fire, and quake risk, and price the cover a standard policy leaves out.</li>
-      <li>For an HOA, read the budget, the reserves, and any planned special assessment.</li>
-    </ul>
-  </section>
-
-  <section class="card" aria-labelledby="places-heading">
-    <h2 id="places-heading">Best and worst places to buy</h2>
-    <p class="section-lead" id="places-lead"></p>
-    <h3>Best</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Place</th><th scope="col">Price</th><th scope="col">Rent</th><th scope="col" id="early-a">Wins early</th><th scope="col" id="late-a">Wins late</th><th scope="col">Kelly says</th></tr></thead>
-        <tbody id="best-body"></tbody>
-      </table>
-    </div>
-    <h3>Worst</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Place</th><th scope="col">Price</th><th scope="col">Rent</th><th scope="col" id="early-b">Wins early</th><th scope="col" id="late-b">Wins late</th><th scope="col">Kelly says</th></tr></thead>
-        <tbody id="worst-body"></tbody>
-      </table>
-    </div>
-    <p class="hint">Wins is how often buying beats renting. Rents and prices are Zillow's for single-family houses, November 2026. Property tax is what a new buyer pays in the main county, and is the figure most worth checking for a real address. If rents grew at the same pace everywhere, six to eight of each ten would stay on its list. A metro average hides good and bad streets.</p>
-  </section>
-
-  <section class="card" aria-labelledby="pay-heading">
-    <h2 id="pay-heading">This month</h2>
-    <p class="big" id="res-total">—</p>
-    <p class="sub" id="res-sub">Before tax savings.</p>
-    <div class="breakdown" id="breakdown"></div>
-    <div class="chart-box" aria-hidden="true">
-      <canvas id="pieChart"></canvas>
-    </div>
-    <div class="meta">
-      <div>
-        <div class="k">Loan amount</div>
-        <div class="v" id="res-loan">—</div>
-      </div>
-      <div>
-        <div class="k">Interest in the comparison</div>
-        <div class="v" id="res-interest">—</div>
-      </div>
-      <div>
-        <div class="k">PMI</div>
-        <div class="v" id="res-pmi">—</div>
-      </div>
-    </div>
-    <p class="hint" id="res-note"></p>
-  </section>
-
-  <section class="card" aria-labelledby="path-heading">
-    <h2 id="path-heading">This home</h2>
-    <p class="section-lead">Net worth if you sold, in today's dollars. Lines are typical, and 8 in 10 markets land in the shading.</p>
-    <div class="chart-box tall">
-      <canvas id="wealthChart" aria-label="Buy versus rent net worth in today's dollars"></canvas>
-    </div>
-    <div class="meta">
-      <div>
-        <div class="k">User cost of owning</div>
-        <div class="v" id="uc-u">—</div>
-      </div>
-      <div>
-        <div class="k">Rent yield</div>
-        <div class="v" id="uc-yield">—</div>
-      </div>
-    </div>
-    <p class="hint" id="uc-note"></p>
-    <p class="hint">Three things to know. At 20% down you hold five dollars of one house for every dollar of equity, so a 10% fall in price takes half of it. A fixed mortgage is also an option: refinance if rates fall, keep the cheap loan if they rise. And owning fixes your housing cost, while the renter's account rides the stock market, so owning can be worth it even when the user cost is above the rent yield.</p>
-  </section>
-
-  <section class="card" aria-labelledby="math-heading">
-    <details class="sheet" id="formulas">
-      <summary id="math-heading">How the wealth comparison works</summary>
-    <p class="section-lead">Once a month. The mortgage rate is divided by 12. Appreciation, stocks, and inflation are effective annual rates. The chart is in today's dollars.</p>
-
-    <h3>Loan</h3>
-    <p>\(P\) is the amount borrowed, \(R\) the annual mortgage rate, \(r = R/12\), and \(N\) the number of payments.</p>
-    <div class="math">\[
-      M =
-      \begin{cases}
-        P / N &amp; r = 0 \\
-        P \dfrac{r(1+r)^{N}}{(1+r)^{N}-1} &amp; r &gt; 0
-      \end{cases}
-    \]</div>
-    <p>Balance after \(t\) payments. A leftover under half a cent is wiped to zero. Unpaid interest is not added to the balance: if the payment does not cover the interest, the balance stays where it is.</p>
-    <div class="math">\[
-      B_t =
-      \begin{cases}
-        P\left(1 - t/N\right) &amp; r = 0 \\
-        P(1+r)^{t} - M \dfrac{(1+r)^{t}-1}{r} &amp; r &gt; 0
-      \end{cases}
-    \]</div>
-
-    <h3>The two portfolios</h3>
-    <p>\(H_t\) is the home value and \(g\) is appreciation. \(D\) is the down payment. \(c_b\) is buyer closing costs and \(c_s\) is the cost to sell, each as a fraction of price. \(O_t\) is that month's housing cash: principal, interest, property tax, insurance, maintenance, HOA, and PMI. PMI is the original loan times its annual rate, divided by 12, and it is charged only while the balance is above 80% of the purchase price. \(\tau_t\) is the tax saved that month. \(R_t\) is rent, which grows at its own rate. \(\mu\) is the expected stock return, \(\sigma\) its volatility, and \(d\) the drag.</p>
-    <p>Wealth multiplies, so a typical path compounds at less than the expected return. The expected wealth still grows at \(\mu\), but only because a few lucky paths end far above it. The chart follows the typical path:</p>
-    <div class="math">\[ s = (1+\mu)\,e^{-\sigma^2/2} - 1,\qquad r_s = (1+s-d)^{1/12}-1 \]</div>
-    <p>Home appreciation is already a compound rate. <em>Growth rates</em> picks where \(g\), rent growth, and \(\mu\) come from, and keeps all three on the same footing, so neither side gets history while the other gets a forecast:</p>
-    <ul class="left-out">
-      <li><strong>Forecast.</strong> \(\mu = 7.9\%\) with \(\sigma = 19\%\), which compounds at 6.0%: the building-block forecast for November 2026. The S&amp;P 500's 1.1% dividend yield plus 3.0% real earnings growth, averaged with an earnings-yield view, is 3.7% a year after inflation, valuations held flat. The 2.2% inflation the bond market expects (10-year breakeven) makes it 6.0%. Inflation \(i\) defaults to that 2.2%. The home and rent both grow at \((1+i)(1+q)-1\), where \(q\) is how much the area's rents beat inflation from 1990 to 2025 (BLS CPI rent of primary residence, against CPI-U). A price can't outrun the rent it could earn forever, so price-to-rent holds.</li>
-      <li><strong>Last 35 years.</strong> \(g\) is the FHFA index growth from 1991 to 2026, rent growth is the BLS rent index from 1990 to 2025, and \(\mu = 12.6\%\), the S&amp;P 500's 1991–2025 average, which compounds at its actual 11.1% with \(\sigma = 16\%\). Prices beat rents in most places over those years, so price-to-rent rises.</li>
-    </ul>
-    <p>A metro uses its own BLS rent index where one goes back to 1990 (Boston, New York, Philadelphia, Chicago, Detroit, St. Louis, Miami, Dallas–Fort Worth, Houston, Los Angeles, the Bay Area); anywhere else uses its Census region.</p>
-    <div class="math">\[ H_t = H_0 (1+g)^{t/12} \]</div>
-    <div class="math">\[ S_0 = D + c_b H_0 \]</div>
-    <div class="math">\[ S_t = S_{t-1}(1+r_s) + \max(0,\ O_t - R_t) \]</div>
-    <div class="math">\[ T_0 = 0,\quad T_t = T_{t-1}(1+r_s) + \tau_t + \max(0,\ R_t - O_t) \]</div>
-    <p>\(S\) is the renter's portfolio. \(T\) is the owner's: the tax savings, plus the difference in any month when owning costs less than rent. Whoever pays less for housing invests the difference, so neither account is drawn down. Because the savings sit in \(T\), they are not also subtracted from the renter's deposit. \(\hat S_t\) and \(\hat T_t\) are what went into each account. That is their cost basis.</p>
-
-    <h3>If you sold that month</h3>
-    <p>This is <em>Sell everything</em>. <em>Keep it all</em> sells nothing: \(W^H_t = (H_t - B_t + T_t)/(1+i)^{t/12}\) and \(W^R_t = S_t/(1+i)^{t/12}\), with no cost to sell and no tax on either side. Selling taxes the whole gain in one year at top rates, so it is the harsher case; keeping is closer to holding until a step-up at death.</p>
-    <div class="math">\[ \mathrm{Gain}_t = \max\left(0,\ H_t(1-c_s) - H_0(1+c_b)\right) \]</div>
-    <div class="math">\[ G_t = \text{tax on }\max(0,\ \mathrm{Gain}_t - X_t)\text{, stacked on top of household income} \]</div>
-    <p>\(X_t\) is 0 until the home has been held 24 months, then $250,000 for a single filer and $500,000 for a joint return. Standard deduction the wages did not use comes off the taxable gain. Through 12 months the federal piece is ordinary income, stacked on the wages. After more than 12 months it is long-term gain, 0%, 15%, and 20% in the 2026 bands, and the wages fill those bands from the bottom. The 3.8% net investment income tax applies to the smaller of the taxable gain and the amount by which wages plus that gain exceed $250,000 joint or $200,000 single. Your income and the brackets rise with inflation. The home-sale exclusion and the 3.8% tax's threshold are fixed dollars in the law, so they do not. State tax is the extra state tax from adding the gain on top of wages. Maryland adds 2% of the taxable gain when wages plus the gain exceed $350,000. Minnesota adds 1% of the gain above $1,000,000.</p>
-    <p>Both stock accounts are sold the same month, and their gains are taxed too. \(G^T_t\) is the tax on \(T_t - \hat T_t\), stacked on top of the house gain. \(G^S_t\) is the tax on \(S_t - \hat S_t\). Each uses the same rules as the house, without the exclusion. A loss is not credited.</p>
-    <div class="math">\[ L_t = H_t(1-c_s) - B_t - G_t \]</div>
-    <div class="math">\[
-      W^H_t = \frac{L_t + T_t - G^T_t}{(1+i)^{t/12}},\qquad
-      W^R_t = \frac{S_t - G^S_t}{(1+i)^{t/12}}
-    \]</div>
-    <p>\(i\) is inflation. \(W^H\) is the buy line and \(W^R\) is the rent line, both in today's dollars. \(L_t\) is what's left after the loan, the sale, and tax on the gain.</p>
-
-    <h3>The odds</h3>
-    <p>No simulation is needed here. Stocks and home prices are lognormal, and an account fed by yearly deposits \(D_j\) is close to it, so each account is replaced by the lognormal with the same mean and variance (Fenton, 1960):</p>
-    <div class="math">\[ S_T = \sum_j D_j\, e^{X_j} \approx e^{m + sZ}, \qquad s^2 = \ln\frac{\mathrm{E}[S_T^2]}{\mathrm{E}[S_T]^2}, \qquad m = \ln \mathrm{E}[S_T] - \tfrac{1}{2}s^2 \]</div>
-    <p>The home and the stocks are then added up over every pairing of good and bad luck, with their correlation, the loan, the sale, and tax on each. Checked against 4,000 simulated markets for each of six very different homes at 3, 7, 15, and 30 years, the odds were within about 2 in 100, and typical outcomes within a few percent. The bad end is less exact: up to about 15% too gloomy for the home after 30 years.</p>
-    <p>National home prices move 7.2% a year with a 0.4 correlation to stocks, and a metro's own part 4.6%, from Case-Shiller, 1991 to 2026. One house adds 10% at resale, near what Giacoletti (2021) found. The long-run averages are uncertain too: 1.5 points a year for stocks and 0.75 for homes and rents, which is an assumption. Kelly's measure is \(e^{\mathrm{E}[\ln W]}\), with \(W\) never less than a year of rent. \(W\) counts the savings you have left after closing, invested on both sides, because the same loss hurts less when you have more behind you.</p>
-
-    <h3>Refinancing</h3>
-    <p>The mortgage rate starts at yours and wanders. A typical year moves it about 0.75 points and five years about 1.5, close to Freddie Mac's yearly averages from 1990 to 2026 (0.72 and 1.6). It is as likely to rise as to fall, though rates mostly fell over those years, and is assumed to have no link to stocks or home prices. Once a year you look: if the rate \(R'\) is far enough below yours, \(R\), the balance goes into a new loan of the same length and you pay the fee \(c_b\) in cash.</p>
-    <div class="math">\[ 3\,(R - R') \ge c_b \]</div>
-    <p>A lender also wants the loan at or under 95% of the home's value, and nobody bothers once less than 30% of the first loan is left. The page follows the average loan over 200 such paths. Checked against 1,200 markets that each refinance on their own, the odds agreed within about 3 in 100.</p>
-
-    <h3>User cost against rent</h3>
-    <p>The same comparison in one line, from Poterba: what owning costs per dollar of house each year. \(s - d\) is what the money would earn in stocks, \(\rho\) the property tax rate, \(m\) maintenance, \(n\) insurance and HOA over the price, and \(T\) the comparison length.</p>
-    <div class="math">\[ u = (s - d) + \rho + m + n - g + \frac{c_b + c_s}{T} \]</div>
-    <p>Buying wins on this measure when the rent yield, \(12R_0/H_0\), is above \(u\). The price-to-rent ratio is the housing market's P/E. The one-line version ignores the loan, taxes, and rent growing at a different rate than the house. The chart does not, so the two can disagree near the line.</p>
-
-    <h3>Tax saved</h3>
-    <p>Interest is deductible on the portion of the balance under the $750,000 acquisition-debt cap. At the start of month \(t\):</p>
-    <div class="math">\[
-      \text{Deductible interest}_t = \text{Interest}_t \times \min\left(1,\ \frac{750{,}000}{B_{t-1}}\right)
-    \]</div>
-    <p>Property tax and state income tax share the SALT cap. In 2026 that cap is $40,400. It rises 1% a year through 2029 and returns to $10,000 in 2030. Above $505,000 of income, growing the same way, the cap shrinks by 30 cents per dollar and does not fall below $10,000. The federal benefit is the tax on the renter's taxable income minus the tax on the owner's:</p>
-    <div class="math">\[
-      \tau^{\mathrm{fed}} = \mathrm{Tax}(TI_{\mathrm{rent}}) - \mathrm{Tax}(TI_{\mathrm{own}})
-    \]</div>
-    <p>\(TI_{\mathrm{rent}}\) is wages minus the larger of the standard deduction and the deductions already on the return: state and local income tax, limited by that year's SALT cap, plus other itemized deductions. \(TI_{\mathrm{own}}\) also subtracts deductible mortgage interest and the property tax that still fits in the cap. \(\mathrm{Tax}\) is the 2026 ordinary schedule, so a deduction that crosses a bracket is split across the rates it passes. Federal savings stay $0 until housing deductions push itemizing past the standard deduction. The state benefit is the state tax on the renter's return minus the owner's. The owner's state return adds mortgage interest and the whole property tax bill, since state returns have no SALT cap. Itemizing replaces the state standard deduction rather than adding to it, so the first several thousand dollars of interest save nothing on a California return. California never adopted the $750,000 cap, so it deducts interest on up to $1,000,000 of the balance. Connecticut, Illinois, Indiana, Massachusetts, Michigan, New Jersey, Ohio, Pennsylvania, Rhode Island, and West Virginia allow no mortgage-interest deduction. North Carolina caps interest plus property tax at $20,000. Utah gives a 6% credit on deductions that phases out with income.</p>
-
-    <h3>Property tax over time</h3>
-    <p>\(\rho\) is the rate you entered, applied to the purchase price. California mode grows that assessment with inflation, and never by more than 2% a year. Market mode follows appreciation, so the effective rate stays constant. Inflation mode follows inflation and ignores appreciation. Year 0 is the purchase year, before any of that growth.</p>
-    <div class="math">\[ \mathrm{Tax}^{\mathrm{CA}}_y = H_0 \,(1+\min(i,\ 0.02))^y \,\rho \]</div>
-    <div class="math">\[ \mathrm{Tax}^{\mathrm{market}}_y = H_0 \,(1+g)^y \,\rho \]</div>
-    <div class="math">\[ \mathrm{Tax}^{\mathrm{inflation}}_y = H_0 \,(1+i)^y \,\rho \]</div>
-
-    <h3>First month, with these inputs</h3>
-    <div class="steps" id="worked"></div>
-
-    <details id="derivation">
-      <summary>Where the payment formula comes from</summary>
-      <p>Each month the balance grows by \(r\), then the payment is subtracted. After \(t\) months the unpaid balance is the loan grown forward, minus the future value of the payments already made:</p>
-      <div class="math">\[ B_t = P(1+r)^t - M \sum_{k=0}^{t-1} (1+r)^k \]</div>
-      <p>The sum is a geometric series, \(\sum_{k=0}^{t-1}(1+r)^k = ((1+r)^t - 1)/r\). The loan is paid off when \(B_N = 0\). Solving that for \(M\) gives the payment formula above. That formula is what the small chart draws, on a $1,000 loan. The comparison itself does not add unpaid interest to the balance.</p>
-      <div class="chart-box tall">
-        <canvas id="scaleChart"></canvas>
-      </div>
-    </details>
-
-    <h3>Left out on purpose</h3>
-    <ul class="left-out">
-      <li>Extra principal payments, cash-out loans, and adjustable rates.</li>
-      <li>Deducting PMI, which returns in 2026 but phases out from $100,000 of income and is gone above $109,000. FHA loans that keep a premium for the life of the loan.</li>
-      <li>Dependents, the alternative minimum tax, and New York's tax-benefit recapture.</li>
-      <li>Most local wage taxes, except New York City and Philadelphia. Those are not applied to the sale.</li>
-      <li>Payroll taxes, and the federal-tax deduction in Alabama, Missouri, and Oregon.</li>
-      <li>A partial home-sale exclusion, depreciation from a rental period, and improvements added to basis.</li>
-      <li>Losing your income. What if and Can you carry it show it one case at a time, but it is not in the odds.</li>
-      <li>Gain on stock deposits made in the last year, which is taxed as long-term along with the rest.</li>
-    </ul>
-    </details>
-  </section>
+  <div class="rows-col">
+    <section class="card rows">
+      <h2>Before you decide</h2>
+      <details class="row" id="carry">
+        <summary><span class="q">Can you carry it?</span><span class="a" id="carry-a"></span></summary>
+        <div class="row-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Test</th><th scope="col">You</th><th scope="col">Pass?</th></tr></thead>
+              <tbody id="carry-body"></tbody>
+            </table>
+          </div>
+          <p class="fine" id="carry-most"></p>
+          <p class="hint">Take-home pay is an estimate. Fannie Mae allows debts up to 45% of income, or 50% if its software approves. A preapproval letter is the real test.</p>
+        </div>
+      </details>
+      <details class="row" id="odds">
+        <summary><span class="q">How long to stay?</span><span class="a" id="odds-a"></span></summary>
+        <div class="row-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">You stay</th><th scope="col">Buying wins</th><th scope="col">Kelly says</th><th scope="col">Buy, 8 in 10</th><th scope="col">Rent, 8 in 10</th></tr></thead>
+              <tbody id="odds-body"></tbody>
+            </table>
+          </div>
+          <p class="hint">Net worth in today's dollars, after tax. Kelly picks what grows money fastest without going broke.</p>
+        </div>
+      </details>
+      <details class="row" id="tip">
+        <summary><span class="q">What flips the answer?</span><span class="a" id="tip-a"></span></summary>
+        <div class="row-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">If only this changed</th><th scope="col">Now</th><th scope="col">Kelly says buy at</th></tr></thead>
+              <tbody id="tip-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+      <details class="row" id="whatif">
+        <summary><span class="q">What could go wrong?</span><span class="a" id="whatif-a"></span></summary>
+        <div class="row-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">What happens</th><th scope="col">Buying wins</th><th scope="col">Kelly says</th></tr></thead>
+              <tbody id="if-body"></tbody>
+            </table>
+          </div>
+          <div class="fields inline">
+            <div class="field">
+              <label for="rate-drop">Rates fall by</label>
+              <div class="control">
+                <input id="rate-drop" type="number" min="0" max="10" step="0.25" value="2" inputmode="decimal">
+                <span class="unit">points</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="rate-year">In year</label>
+              <div class="control">
+                <input id="rate-year" type="number" min="2" max="30" step="1" value="3" inputmode="numeric">
+              </div>
+            </div>
+          </div>
+          <p class="hint">One change at a time. A 6% chance of moving each year means half have moved by year 12, which is typical.</p>
+        </div>
+      </details>
+      <details class="row" id="pay">
+        <summary><span class="q">How much down?</span><span class="a" id="pay-a"></span></summary>
+        <div class="row-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">How you pay</th><th scope="col">Savings left</th><th scope="col">Buying wins</th><th scope="col">Kelly value</th></tr></thead>
+              <tbody id="pay-body"></tbody>
+            </table>
+          </div>
+          <p class="fine" id="pay-note"></p>
+          <p class="hint">Every row spends the same each month and invests what is left. The 15-year rate is 0.6 points under yours, the gap in Freddie Mac's survey of December 24, 2026.</p>
+        </div>
+      </details>
+    </section>
+    <section class="card rows">
+      <h2>This home</h2>
+      <details class="row" id="month">
+        <summary><span class="q">What it costs a month</span><span class="a" id="month-a"></span></summary>
+        <div class="row-body">
+          <p class="sub" id="res-sub"></p>
+          <div class="stack-bar" id="cost-bar" aria-hidden="true"></div>
+          <div class="breakdown" id="breakdown"></div>
+          <div class="meta">
+            <div><div class="k">Loan</div><div class="v" id="res-loan">—</div></div>
+            <div><div class="k">Interest, in all</div><div class="v" id="res-interest">—</div></div>
+            <div><div class="k">PMI</div><div class="v" id="res-pmi">—</div></div>
+          </div>
+        </div>
+      </details>
+      <details class="row" id="path">
+        <summary><span class="q">Net worth by year</span><span class="a" id="path-a"></span></summary>
+        <div class="row-body">
+          <div class="chart-box tall">
+            <canvas id="wealthChart" role="img" aria-label="Net worth buying and renting, year by year"></canvas>
+          </div>
+          <p class="hint">If you sold that year, in today's dollars. Lines are typical. 8 in 10 markets land in the shading.</p>
+        </div>
+      </details>
+      <details class="row" id="fair">
+        <summary><span class="q">Fair price for the rent?</span><span class="a" id="fair-a"></span></summary>
+        <div class="row-body">
+          <div class="meta two">
+            <div><div class="k">Owning, a year</div><div class="v" id="uc-u">—</div></div>
+            <div><div class="k">Rent, a year</div><div class="v" id="uc-yield">—</div></div>
+          </div>
+          <p class="fine" id="uc-note"></p>
+          <div class="breakdown" id="uc-parts"></div>
+          <p class="hint">Shares of the home's price. This leaves out the loan and taxes, so it can disagree with the odds when it is close.</p>
+        </div>
+      </details>
+    </section>
+    <section class="card rows">
+      <h2>Look further</h2>
+      <details class="row" id="places">
+        <summary><span class="q">Best and worst places</span><span class="a" id="places-a">78 cities</span></summary>
+        <div class="row-body">
+          <p class="fine" id="places-lead"></p>
+          <h3>Best</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Place</th><th scope="col">Price</th><th scope="col">Rent</th><th scope="col" id="early-a">Early</th><th scope="col" id="late-a">Late</th><th scope="col">Kelly says</th></tr></thead>
+              <tbody id="best-body"></tbody>
+            </table>
+          </div>
+          <h3>Worst</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Place</th><th scope="col">Price</th><th scope="col">Rent</th><th scope="col" id="early-b">Early</th><th scope="col" id="late-b">Late</th><th scope="col">Kelly says</th></tr></thead>
+              <tbody id="worst-body"></tbody>
+            </table>
+          </div>
+          <p class="hint">Typical houses and rents from Zillow, November 2026. An average hides good and bad streets, and property tax is worth checking for a real address.</p>
+        </div>
+      </details>
+      <details class="row" id="checks">
+        <summary><span class="q">Before you sign</span><span class="a" id="checks-a">9 checks</span></summary>
+        <div class="row-body">
+          <ul class="left-out">
+            <li><strong>Rent.</strong> Find what a home like it really rents for. It moves the answer most.</li>
+            <li><strong>Loan.</strong> Get three quotes the same day. Take a plain fixed rate you can live with for good. A refinance may not come.</li>
+            <li><strong>Insurance.</strong> Get a quote for that address. Price flood and quake cover.</li>
+            <li><strong>Property tax.</strong> Use what a new owner will pay, not the seller.</li>
+            <li><strong>Condition.</strong> Pay for an inspection and a sewer scope.</li>
+            <li><strong>HOA.</strong> Read the budget, the reserves, and any planned assessment.</li>
+            <li><strong>How long.</strong> Judge by the shortest stay you can picture. A job, a divorce, or a baby can cut it short.</li>
+            <li><strong>Renting.</strong> It only keeps up if you invest the difference every month, through crashes.</li>
+            <li><strong>One town.</strong> Your home, your job, and your savings can fall together.</li>
+          </ul>
+        </div>
+      </details>
+      <details class="row" id="formulas">
+        <summary><span class="q">How this works</span><span class="a" id="formulas-a"></span></summary>
+        <div class="row-body">
+          <details class="topic">
+            <summary>The basics</summary>
+            <p>Once a month. The mortgage rate is divided by 12. Appreciation, stocks, and inflation are effective annual rates. The chart is in today's dollars.</p>
+          </details>
+          <details class="topic">
+            <summary>Loan</summary>
+            <p>\(P\) is the amount borrowed, \(R\) the annual mortgage rate, \(r = R/12\), and \(N\) the number of payments.</p>
+                <div class="math">\[
+                  M =
+                  \begin{cases}
+                    P / N &amp; r = 0 \\
+                    P \dfrac{r(1+r)^{N}}{(1+r)^{N}-1} &amp; r &gt; 0
+                  \end{cases}
+                \]</div>
+                <p>Balance after \(t\) payments. A leftover under half a cent is wiped to zero. Unpaid interest is not added to the balance: if the payment does not cover the interest, the balance stays where it is.</p>
+                <div class="math">\[
+                  B_t =
+                  \begin{cases}
+                    P\left(1 - t/N\right) &amp; r = 0 \\
+                    P(1+r)^{t} - M \dfrac{(1+r)^{t}-1}{r} &amp; r &gt; 0
+                  \end{cases}
+                \]</div>
+          </details>
+          <details class="topic" id="derivation">
+            <summary>Where the payment formula comes from</summary>
+            <p>Each month the balance grows by \(r\), then the payment is subtracted. After \(t\) months the unpaid balance is the loan grown forward, minus the future value of the payments already made:</p>
+            <div class="math">\[ B_t = P(1+r)^t - M \sum_{k=0}^{t-1} (1+r)^k \]</div>
+            <p>The sum is a geometric series, \(\sum_{k=0}^{t-1}(1+r)^k = ((1+r)^t - 1)/r\). The loan is paid off when \(B_N = 0\). Solving that for \(M\) gives the payment formula above. That formula is what the small chart draws, on a $1,000 loan. The comparison itself does not add unpaid interest to the balance.</p>
+            <div class="chart-box tall">
+              <canvas id="scaleChart"></canvas>
+            </div>
+          </details>
+          <details class="topic">
+            <summary>The two portfolios</summary>
+            <p>\(H_t\) is the home value and \(g\) is appreciation. \(D\) is the down payment. \(c_b\) is buyer closing costs and \(c_s\) is the cost to sell, each as a fraction of price.</p>
+            <p>\(O_t\) is that month's housing cash: principal, interest, property tax, insurance, maintenance, HOA, and PMI. PMI is the original loan times its annual rate, divided by 12, and it is charged only while the balance is above 80% of the purchase price.</p>
+            <p>\(\tau_t\) is the tax saved that month. \(R_t\) is rent, which grows at its own rate. \(\mu\) is the expected stock return, \(\sigma\) its volatility, and \(d\) the drag.</p>
+                <p>Wealth multiplies, so a typical path compounds at less than the expected return. The expected wealth still grows at \(\mu\), but only because a few lucky paths end far above it. The chart follows the typical path:</p>
+                <div class="math">\[ s = (1+\mu)\,e^{-\sigma^2/2} - 1,\qquad r_s = (1+s-d)^{1/12}-1 \]</div>
+                <p>Home appreciation is already a compound rate. <em>Growth rates</em> picks where \(g\), rent growth, and \(\mu\) come from, and keeps all three on the same footing, so neither side gets history while the other gets a forecast:</p>
+                <ul class="left-out">
+                  <li><strong>Forecast.</strong> \(\mu = 7.9\%\) with \(\sigma = 19\%\), which compounds at 6.0%: the building-block forecast for November 2026. The S&amp;P 500's 1.1% dividend yield plus 3.0% real earnings growth, averaged with an earnings-yield view, is 3.7% a year after inflation, valuations held flat. The 2.2% inflation the bond market expects (10-year breakeven) makes it 6.0%. Inflation \(i\) defaults to that 2.2%. The home and rent both grow at \((1+i)(1+q)-1\), where \(q\) is how much the area's rents beat inflation from 1990 to 2025 (BLS CPI rent of primary residence, against CPI-U). A price can't outrun the rent it could earn forever, so price-to-rent holds.</li>
+                  <li><strong>Last 35 years.</strong> \(g\) is the FHFA index growth from 1991 to 2026, rent growth is the BLS rent index from 1990 to 2025, and \(\mu = 12.6\%\), the S&amp;P 500's 1991–2025 average, which compounds at its actual 11.1% with \(\sigma = 16\%\). Prices beat rents in most places over those years, so price-to-rent rises.</li>
+                </ul>
+                <p>A metro uses its own BLS rent index where one goes back to 1990 (Boston, New York, Philadelphia, Chicago, Detroit, St. Louis, Miami, Dallas–Fort Worth, Houston, Los Angeles, the Bay Area); anywhere else uses its Census region.</p>
+                <div class="math">\[ H_t = H_0 (1+g)^{t/12} \]</div>
+                <div class="math">\[ S_0 = D + c_b H_0 \]</div>
+                <div class="math">\[ S_t = S_{t-1}(1+r_s) + \max(0,\ O_t - R_t) \]</div>
+                <div class="math">\[ T_0 = 0,\quad T_t = T_{t-1}(1+r_s) + \tau_t + \max(0,\ R_t - O_t) \]</div>
+                <p>\(S\) is the renter's portfolio. \(T\) is the owner's: the tax savings, plus the difference in any month when owning costs less than rent. Whoever pays less for housing invests the difference, so neither account is drawn down.</p>
+            <p>Because the savings sit in \(T\), they are not also subtracted from the renter's deposit. \(\hat S_t\) and \(\hat T_t\) are what went into each account. That is their cost basis.</p>
+          </details>
+          <details class="topic">
+            <summary>If you sold that month</summary>
+            <p>This is <em>Sell everything</em>. <em>Keep it all</em> sells nothing: \(W^H_t = (H_t - B_t + T_t)/(1+i)^{t/12}\) and \(W^R_t = S_t/(1+i)^{t/12}\), with no cost to sell and no tax on either side. Selling taxes the whole gain in one year at top rates, so it is the harsher case; keeping is closer to holding until a step-up at death.</p>
+                <div class="math">\[ \mathrm{Gain}_t = \max\left(0,\ H_t(1-c_s) - H_0(1+c_b)\right) \]</div>
+                <div class="math">\[ G_t = \text{tax on }\max(0,\ \mathrm{Gain}_t - X_t)\text{, stacked on top of household income} \]</div>
+                <p>\(X_t\) is 0 until the home has been held 24 months, then $250,000 for a single filer and $500,000 for a joint return. Standard deduction the wages did not use comes off the taxable gain.</p>
+            <p>Through 12 months the federal piece is ordinary income, stacked on the wages. After more than 12 months it is long-term gain, 0%, 15%, and 20% in the 2026 bands, and the wages fill those bands from the bottom.</p>
+            <p>The 3.8% net investment income tax applies to the smaller of the taxable gain and the amount by which wages plus that gain exceed $250,000 joint or $200,000 single. Your income and the brackets rise with inflation.</p>
+            <p>The home-sale exclusion and the 3.8% tax's threshold are fixed dollars in the law, so they do not. State tax is the extra state tax from adding the gain on top of wages.</p>
+            <p>Maryland adds 2% of the taxable gain when wages plus the gain exceed $350,000. Minnesota adds 1% of the gain above $1,000,000.</p>
+                <p>Both stock accounts are sold the same month, and their gains are taxed too. \(G^T_t\) is the tax on \(T_t - \hat T_t\), stacked on top of the house gain. \(G^S_t\) is the tax on \(S_t - \hat S_t\). Each uses the same rules as the house, without the exclusion. A loss is not credited.</p>
+                <div class="math">\[ L_t = H_t(1-c_s) - B_t - G_t \]</div>
+                <div class="math">\[
+                  W^H_t = \frac{L_t + T_t - G^T_t}{(1+i)^{t/12}},\qquad
+                  W^R_t = \frac{S_t - G^S_t}{(1+i)^{t/12}}
+                \]</div>
+                <p>\(i\) is inflation. \(W^H\) is the buy line and \(W^R\) is the rent line, both in today's dollars. \(L_t\) is what's left after the loan, the sale, and tax on the gain.</p>
+          </details>
+          <details class="topic">
+            <summary>The odds</summary>
+            <p>No simulation is needed here. Stocks and home prices are lognormal, and an account fed by yearly deposits \(D_j\) is close to it, so each account is replaced by the lognormal with the same mean and variance (Fenton, 1960):</p>
+                <div class="math">\[ S_T = \sum_j D_j\, e^{X_j} \approx e^{m + sZ}, \qquad s^2 = \ln\frac{\mathrm{E}[S_T^2]}{\mathrm{E}[S_T]^2}, \qquad m = \ln \mathrm{E}[S_T] - \tfrac{1}{2}s^2 \]</div>
+                <p>The home and the stocks are then added up over every pairing of good and bad luck, with their correlation, the loan, the sale, and tax on each.</p>
+            <p>Checked against 4,000 simulated markets for each of six very different homes at 3, 7, 15, and 30 years, the odds were within about 2 in 100, and typical outcomes within a few percent.</p>
+            <p>The bad end is less exact: up to about 15% too gloomy for the home after 30 years.</p>
+                <p>National home prices move 7.2% a year with a 0.4 correlation to stocks, and a metro's own part 4.6%, from Case-Shiller, 1991 to 2026. One house adds 10% at resale, near what Giacoletti (2021) found.</p>
+            <p>The long-run averages are uncertain too: 1.5 points a year for stocks and 0.75 for homes and rents, which is an assumption. Kelly's measure is \(e^{\mathrm{E}[\ln W]}\), with \(W\) never less than a year of rent.</p>
+            <p>\(W\) counts the savings you have left after closing, invested on both sides, because the same loss hurts less when you have more behind you.</p>
+          </details>
+          <details class="topic">
+            <summary>Refinancing</summary>
+            <p>The mortgage rate starts at yours and wanders. A typical year moves it about 0.75 points and five years about 1.5, close to Freddie Mac's yearly averages from 1990 to 2026 (0.72 and 1.6).</p>
+            <p>It is as likely to rise as to fall, though rates mostly fell over those years, and is assumed to have no link to stocks or home prices.</p>
+            <p>Once a year you look: if the rate \(R'\) is far enough below yours, \(R\), the balance goes into a new loan of the same length and you pay the fee \(c_b\) in cash.</p>
+                <div class="math">\[ 3\,(R - R') \ge c_b \]</div>
+                <p>A lender also wants the loan at or under 95% of the home's value, and nobody bothers once less than 30% of the first loan is left. The page follows the average loan over 200 such paths. Checked against 1,200 markets that each refinance on their own, the odds agreed within about 3 in 100.</p>
+          </details>
+          <details class="topic">
+            <summary>User cost against rent</summary>
+            <p>The same comparison in one line, from Poterba: what owning costs per dollar of house each year. \(s - d\) is what the money would earn in stocks, \(\rho\) the property tax rate, \(m\) maintenance, \(n\) insurance and HOA over the price, and \(T\) the comparison length.</p>
+                <div class="math">\[ u = (s - d) + \rho + m + n - g + \frac{c_b + c_s}{T} \]</div>
+                <p>Buying wins on this measure when the rent yield, \(12R_0/H_0\), is above \(u\). The price-to-rent ratio is the housing market's P/E. The one-line version ignores the loan, taxes, and rent growing at a different rate than the house. The chart does not, so the two can disagree near the line.</p>
+          </details>
+          <details class="topic">
+            <summary>Tax saved</summary>
+            <p>Interest is deductible on the portion of the balance under the $750,000 acquisition-debt cap. At the start of month \(t\):</p>
+                <div class="math">\[
+                  \text{Deductible interest}_t = \text{Interest}_t \times \min\left(1,\ \frac{750{,}000}{B_{t-1}}\right)
+                \]</div>
+                <p>Property tax and state income tax share the SALT cap. In 2026 that cap is $40,400. It rises 1% a year through 2029 and returns to $10,000 in 2030.</p>
+            <p>Above $505,000 of income, growing the same way, the cap shrinks by 30 cents per dollar and does not fall below $10,000. The federal benefit is the tax on the renter's taxable income minus the tax on the owner's:</p>
+                <div class="math">\[
+                  \tau^{\mathrm{fed}} = \mathrm{Tax}(TI_{\mathrm{rent}}) - \mathrm{Tax}(TI_{\mathrm{own}})
+                \]</div>
+                <p>\(TI_{\mathrm{rent}}\) is wages minus the larger of the standard deduction and the deductions already on the return: state and local income tax, limited by that year's SALT cap, plus other itemized deductions.</p>
+            <p>\(TI_{\mathrm{own}}\) also subtracts deductible mortgage interest and the property tax that still fits in the cap. \(\mathrm{Tax}\) is the 2026 ordinary schedule, so a deduction that crosses a bracket is split across the rates it passes.</p>
+            <p>Federal savings stay $0 until housing deductions push itemizing past the standard deduction. The state benefit is the state tax on the renter's return minus the owner's.</p>
+            <p>The owner's state return adds mortgage interest and the whole property tax bill, since state returns have no SALT cap.</p>
+            <p>Itemizing replaces the state standard deduction rather than adding to it, so the first several thousand dollars of interest save nothing on a California return. California never adopted the $750,000 cap, so it deducts interest on up to $1,000,000 of the balance.</p>
+            <p>Connecticut, Illinois, Indiana, Massachusetts, Michigan, New Jersey, Ohio, Pennsylvania, Rhode Island, and West Virginia allow no mortgage-interest deduction. North Carolina caps interest plus property tax at $20,000. Utah gives a 6% credit on deductions that phases out with income.</p>
+          </details>
+          <details class="topic">
+            <summary>Property tax over time</summary>
+            <p>\(\rho\) is the rate you entered, applied to the purchase price. California mode grows that assessment with inflation, and never by more than 2% a year. Market mode follows appreciation, so the effective rate stays constant. Inflation mode follows inflation and ignores appreciation. Year 0 is the purchase year, before any of that growth.</p>
+                <div class="math">\[ \mathrm{Tax}^{\mathrm{CA}}_y = H_0 \,(1+\min(i,\ 0.02))^y \,\rho \]</div>
+                <div class="math">\[ \mathrm{Tax}^{\mathrm{market}}_y = H_0 \,(1+g)^y \,\rho \]</div>
+                <div class="math">\[ \mathrm{Tax}^{\mathrm{inflation}}_y = H_0 \,(1+i)^y \,\rho \]</div>
+          </details>
+          <details class="topic">
+            <summary>First month, with these inputs</summary>
+            <div class="steps" id="worked"></div>
+          </details>
+          <details class="topic">
+            <summary>Left out on purpose</summary>
+            <ul class="left-out">
+                  <li>Extra principal payments, cash-out loans, and adjustable rates.</li>
+                  <li>Deducting PMI, which returns in 2026 but phases out from $100,000 of income and is gone above $109,000. FHA loans that keep a premium for the life of the loan.</li>
+                  <li>Dependents, the alternative minimum tax, and New York's tax-benefit recapture.</li>
+                  <li>Most local wage taxes, except New York City and Philadelphia. Those are not applied to the sale.</li>
+                  <li>Payroll taxes, and the federal-tax deduction in Alabama, Missouri, and Oregon.</li>
+                  <li>A partial home-sale exclusion, depreciation from a rental period, and improvements added to basis.</li>
+                  <li>Losing your income. What if and Can you carry it show it one case at a time, but it is not in the odds.</li>
+                  <li>Gain on stock deposits made in the last year, which is taxed as long-term along with the rest.</li>
+                </ul>
+          </details>
+          <details class="topic">
+            <summary>Sources</summary>
+            <p>Home prices: FHFA, 1991 to 2026. Rent growth: BLS, 1990 to 2025. Rents and prices today: Zillow, single-family, November 2026.</p>
+            <p>Property tax: Census and the Lincoln Institute. Insurance: Insurify averages scaled to the building's share of the price, without flood. Mortgage rates: Freddie Mac, through December 24, 2026. Tax brackets: 2026.</p>
+          </details>
+        </div>
+      </details>
+    </section>
+  </div>
 </main>
 
 <footer class="wrap">
-  <p>For a home you live in. Brackets are tax year 2026. Appreciation is FHFA, 1991–2026. Rent growth is BLS, 1990–2025. Insurance is an Insurify average scaled to the building's share of the price, with upkeep spread the same way. Rents and prices are Zillow, single-family, November 2026. Property tax is Census and the Lincoln Institute, without flood. Mortgage rate history is Freddie Mac, through December 24, 2026. Not a quote, and not tax or investment advice.</p>
+  <p>Estimates, not a quote, and not tax or investment advice. Sources are under How this works.</p>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script src="js/taxes.js?v=14"></script>
 <script src="js/rates.js?v=1"></script>
-<script src="js/model.js?v=15"></script>
-<script src="js/markets.js?v=18"></script>
+<script src="js/model.js?v=16"></script>
+<script src="js/markets.js?v=19"></script>
 <script src="js/rental-model.js?v=19"></script>
-<script src="js/rental-race.js?v=3"></script>
+<script src="js/rental-race.js?v=4"></script>
 <script src="js/odds.js?v=2"></script>
 <script src="js/carry.js?v=1"></script>
 <script src="js/places.js?v=1"></script>
 <script src="js/redfin.js?v=1"></script>
-<script src="js/charts.js?v=33"></script>
+<script src="js/page.js?v=1"></script>
+<script src="js/heatmap.js?v=1"></script>
+<script src="js/charts.js?v=34"></script>
 <script src="js/knobs.js?v=2"></script>
-<script src="js/main.js?v=34"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  if (!window.renderMathInElement) return;
-  renderMathInElement(document.body, {
-    delimiters: [
-      { left: '\\[', right: '\\]', display: true },
-      { left: '\\(', right: '\\)', display: false }
-    ],
-    throwOnError: false
-  });
-});
-</script>
+<script src="js/main.js?v=35"></script>
 </body>
 </html>

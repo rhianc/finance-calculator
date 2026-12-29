@@ -159,6 +159,19 @@
     return { months: months, stock: stock, price: price, rent: rent, off: off, frozen: frozen, rate: rate };
   }
 
+  // Every bet size and plan is tried in the same markets, so the last few sets are kept. The key holds
+  // everything market() reads. Nothing that uses a market may write to it.
+  var kept = [];
+
+  function drawn(spec, set, years) {
+    var key = JSON.stringify([years, set.seed, set.mirror, set.metros, set.risk, set.shock, spec.stockReturn, spec.stockVol,
+      spec.investmentDrag, spec.homeAppreciation, spec.rentGrowth, spec.annualRate, spec.refi, spec.rateShift, spec.rateYear]);
+    for (var i = 0; i < kept.length; i++) if (kept[i].key === key) return kept[i].list;
+    kept.unshift({ key: key, list: [] });
+    if (kept.length > 3) kept.pop();
+    return kept[0].list;
+  }
+
   // A stock account, taxed as it is sold, with an optional tax-free one (Roth or 401(k)) beside it.
   function account(spec, set) {
     var RM = root.RentalModel;
@@ -558,8 +571,9 @@
     var worst = [];
     var marginAhead = 0;
     var count = { refi: 0, forced: 0, under: 0, called: 0, never: 0 };
+    var markets = drawn(spec, set, years);
     for (var sim = 0; sim < set.sims; sim++) {
-      var mkt = market(spec, set, sim, years);
+      var mkt = markets[sim] || (markets[sim] = market(spec, set, sim, years));
       var land = landlord(spec, set, mkt, plan, sim, years, everyYear);
       var inv = investor(spec, set, mkt, years, false, everyYear);
       if (land.forced) count.forced += 1;
