@@ -23,19 +23,6 @@
     nodes.forEach(function (n) { n.w /= sum; });
   })();
 
-  // Home price variance after T years, and how much of each stock year is still in it.
-  function homeSpread(risk, vol, T) {
-    var push = Math.sqrt(1 - risk.carry * risk.carry) * risk.common;
-    var v = risk.metro * risk.metro * T + risk.house * risk.house;
-    var link = [];
-    for (var y = 0; y < T; y++) {
-      var kept = push * (1 - Math.pow(risk.carry, T - y)) / (1 - risk.carry);
-      v += kept * kept;
-      link.push(vol * risk.stockLink * kept);
-    }
-    return { variance: v, link: link };
-  }
-
   // Yearly deposits into one account, read back from the steady path.
   function deposits(points, key, monthly, years) {
     var out = [points[0][key]];
@@ -103,7 +90,7 @@
   // options.homeFactor scales the home's price at the end; options.shelter keeps the stocks in a Roth or 401(k).
   function odds(raw, years, options) {
     var FM = root.FinanceModel;
-    var risk = (options && options.risk) || root.RentalRace.RISK;
+    var risk = (options && options.risk) || root.RentalRace.homeSwing(raw.homeVol);
     var last = Math.max.apply(null, years);
     var input = FM.normalize(raw);
     var floor = Math.max(1000, input.rentMonth * 12);
@@ -132,7 +119,7 @@
     });
 
     return years.map(function (T) {
-      var home = homeSpread(risk, input.stockVol, T);
+      var home = root.RentalRace.homeSpread(risk, input.stockVol, T);
       var sdH = Math.sqrt(home.variance);
       var real = Math.pow(1 + input.inflation, T);
       var long = T > 1;

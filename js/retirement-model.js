@@ -7,10 +7,10 @@ export const DEFAULTS = {
   endAge: 100,
   balance: 50000,
   annualSpend: 70000,
-  ssAnnual: 24000,
   ssAge: 67,
   inflationPct: 2.2,     // the 10-year breakeven (FRED T10YIE), November 2026
   avgPct: 7.9,           // the building-block forecast: the shifted history compounds at 3.7% after inflation
+  volPct: 19.3,          // how much the real years below varied; this leaves them as they were
   belowPct: 7,
   badPct: 4,
   account: "traditional",
@@ -101,28 +101,48 @@ export function realAnnual(nominal, inflation) {
   return (1 + nominal) / (1 + inflation) - 1;
 }
 
+// Social Security from today's pay, in today's dollars, for one earner. 2026 formula (SSA): 90% of the first $1,286
+// a month, 32% up to $7,749, 15% above, on pay up to the wage base, over 35 years. Pay is taken as today's from age
+// 22 until retirement: raises move with everyone's wages, which the formula also indexes to. Claiming before 67
+// cuts it and waiting to 70 adds to it.
+// The retirement fund runs short in late 2032, when 78% of benefits could be paid (2026 Trustees Report, June 2026).
+// Nearly all of any retirement planned here comes after that, so the plan counts on 78%.
+const SS_PAYABLE = 0.78;
+export function socialSecurity({ salary, retireAge, ssAge }) {
+  const month = (Math.min(salary, SS_WAGE_BASE_2026) / 12) * (Math.min(35, Math.max(0, retireAge - 22)) / 35);
+  const full = 0.9 * Math.min(month, 1286) + 0.32 * Math.max(0, Math.min(month, 7749) - 1286) + 0.15 * Math.max(0, month - 7749);
+  const early = Math.max(0, 67 - Math.max(62, ssAge)) * 12;
+  const late = Math.max(0, Math.min(70, ssAge) - 67);
+  const factor = 1 - (Math.min(36, early) * 5) / 900 - (Math.max(0, early - 36) * 5) / 1200 + 0.08 * late;
+  const promised = full * 12 * factor;
+  const round = (x) => Math.round(x / 100) * 100;
+  return { promised: round(promised), payable: round(promised * SS_PAYABLE) };
+}
+
 export function normalize(raw) {
   const age = clamp(Math.round(num(raw.age, DEFAULTS.age)), 18, 80);
   let retireAge = clamp(Math.round(num(raw.retireAge, DEFAULTS.retireAge)), 30, 85);
   if (retireAge <= age) retireAge = Math.min(85, age + 1);
   let endAge = clamp(Math.round(num(raw.endAge, DEFAULTS.endAge)), 50, 110);
   if (endAge <= retireAge) endAge = Math.min(110, retireAge + 1);
-  let ssAge = clamp(Math.round(num(raw.ssAge, DEFAULTS.ssAge)), 60, 75);
+  const ssAge = clamp(Math.round(num(raw.ssAge, DEFAULTS.ssAge)), 60, 75);
+  const salary = clamp(num(raw.salary, DEFAULTS.salary), 0, 5000000);
   return {
     age,
     retireAge,
     endAge,
     balance: clamp(num(raw.balance, DEFAULTS.balance), 0, 50000000),
     annualSave: clamp(num(raw.annualSave, 0), 0, 2000000),
-    salary: clamp(num(raw.salary, DEFAULTS.salary), 0, 5000000),
+    salary,
     savePct: clamp(num(raw.savePct, DEFAULTS.savePct), 0, 100) / 100,
     raise: clamp(num(raw.raisePct, DEFAULTS.raisePct), -5, 20) / 100,
     mega: raw.mega === true || raw.mega === 1 || raw.mega === "1" || raw.mega === "on",
     annualSpend: clamp(num(raw.annualSpend, DEFAULTS.annualSpend), 0, 5000000),
-    ssAnnual: clamp(num(raw.ssAnnual, DEFAULTS.ssAnnual), 0, 200000),
+    ssAnnual: clamp(num(raw.ssAnnual, socialSecurity({ salary, retireAge, ssAge }).payable), 0, 200000),
     ssAge,
     inflation: clamp(num(raw.inflationPct, DEFAULTS.inflationPct), 0, 15) / 100,
     avg: clamp(num(raw.avgPct, DEFAULTS.avgPct), -20, 30) / 100,
+    vol: clamp(num(raw.volPct, DEFAULTS.volPct), 0, 40) / 100,
     below: clamp(num(raw.belowPct, DEFAULTS.belowPct), -20, 30) / 100,
     bad: clamp(num(raw.badPct, DEFAULTS.badPct), -20, 30) / 100,
     account: raw.account === "roth" ? "roth" : "traditional",
@@ -480,15 +500,21 @@ function cachedCover(spend, ss, filing, share, age, deflate = 1) {
   return found.shares[step] || (found.shares[step] = coverSpend(spend, ss, filing, step / 1000, age, deflate));
 }
 
+// The real years, moved to the average you typed and stretched to the swings you typed.
+function shapedYears(input) {
+  const stretch = input.vol / (DEFAULTS.volPct / 100);
+  const shift = realAnnual(input.avg, input.inflation) - HIST_REAL * stretch;
+  return RAW_REAL.map((r) => Math.min(1.2, Math.max(-0.7, r * stretch + shift)));
+}
+
 function yearRates(input, years) {
-  const target = realAnnual(input.avg, input.inflation);
-  const shift = target - HIST_REAL;
+  const shaped = shapedYears(input);
   const rates = new Array(N_PATHS);
   for (let p = 0; p < N_PATHS; p++) {
     const idx = BLOCKS[p];
     const real = new Float64Array(years);
     for (let y = 0; y < years; y++) {
-      real[y] = Math.min(1.2, Math.max(-0.7, RAW_REAL[idx[y]] + shift));
+      real[y] = shaped[idx[y]];
     }
     rates[p] = real;
   }
@@ -500,9 +526,8 @@ function yearRates(input, years) {
  * returns, below the arithmetic mean you type by about half the variance (companion, eq-drag-limit).
  */
 export function compoundReal(input) {
-  const shift = realAnnual(input.avg, input.inflation) - HIST_REAL;
   let logs = 0;
-  for (const r of RAW_REAL) logs += Math.log(1 + Math.min(1.2, Math.max(-0.7, r + shift)));
+  for (const r of shapedYears(input)) logs += Math.log(1 + r);
   return Math.exp(logs / RAW_REAL.length) - 1;
 }
 
@@ -831,12 +856,12 @@ function futureRates(input, years, count) {
     }
     MORE_BLOCKS.push(idx);
   }
-  const shift = realAnnual(input.avg, input.inflation) - HIST_REAL;
+  const shaped = shapedYears(input);
   const out = new Array(count);
   for (let p = 0; p < count; p++) {
     const idx = p < BLOCKS.length ? BLOCKS[p] : MORE_BLOCKS[p - BLOCKS.length];
     const real = new Float64Array(years);
-    for (let y = 0; y < years; y++) real[y] = Math.min(1.2, Math.max(-0.7, RAW_REAL[idx[y]] + shift));
+    for (let y = 0; y < years; y++) real[y] = shaped[idx[y]];
     out[p] = real;
   }
   return out;
@@ -1055,8 +1080,12 @@ export function adaptivePlan(input, opts = {}) {
 
   coverCache = null;
   const growth = (m) => Math.pow(Array.from(m).reduce((acc, r) => acc * (1 + r), 1), 1 / W) - 1;
+  // $1 left in stocks until you retire, in today's dollars.
+  const ends = prod.map((acc) => acc[W]).sort((a, b) => a - b);
+  const end = (q) => ends[Math.round(q * (NF - 1))];
   return {
     thresholds,
+    dollar: { low: end(0.1), mid: end(0.5), high: end(0.9) },
     typical: growth(markets.typical),
     rough: growth(markets.rough),
     plans,

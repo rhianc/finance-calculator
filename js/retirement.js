@@ -1,4 +1,4 @@
-import { DEFAULTS, normalize, project, spendTax, contributionSplit, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan } from "./retirement-model.js?v=24";
+import { DEFAULTS, normalize, project, spendTax, contributionSplit, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan, compoundReal, socialSecurity } from "./retirement-model.js?v=25";
 
 // Nothing is remembered between visits: every visit starts from the defaults (or a shared link's values).
 // Earlier versions saved the plan in the browser; that copy is cleared on load.
@@ -11,6 +11,18 @@ const SCENES = [
 
 function answer(id, text, tone) {
   if (window.Page) window.Page.answer(id, text, tone);
+}
+
+function paintSs(input) {
+  const s = socialSecurity(input);
+  document.getElementById("ss-hint").textContent = "Social Security from your pay: about " + money(s.promised) + " a year is promised. The fund runs short in late 2032, when it could pay 78%, or " +
+    money(s.payable) + ".";
+}
+
+function showStocks(res) {
+  const input = res.input;
+  window.Growth.stocks({ mean: input.avg, vol: input.vol, grow: (1 + compoundReal(input)) * (1 + input.inflation) - 1,
+    years: Math.max(1, input.retireAge - input.age), spread: res.dollar });
 }
 
 export function boot(root) {
@@ -26,6 +38,7 @@ export function boot(root) {
   let unit = "$";
   const sweep = makeSweeper("plan", (input) => adaptivePlan(input), (res) => {
     lastStart = res;
+    if (!res.error) showStocks(res);
     drawStartNow();
   });
   const trace = makeSweeper("paths", (input) => ({ paths: project(input), check: planCheck(input) }), (res) => {
@@ -43,6 +56,9 @@ export function boot(root) {
     chart.setAttribute("aria-label", "Balance from " + input.age + " to " + input.endAge + ". " + verdict + ".");
   });
 
+  // Social Security is worked out from your pay until you type your own.
+  let ssTyped = false;
+
   function readRaw() {
     return {
       age: fieldNum("age"),
@@ -53,10 +69,11 @@ export function boot(root) {
       savePct: sliderNum("savepct"),
       raisePct: fieldNum("raise"),
       mega: pressed("mega"),
-      ssAnnual: fieldNum("ss"),
+      ssAnnual: ssTyped ? fieldNum("ss") : null,
       ssAge: fieldNum("ss-age"),
       inflationPct: fieldNum("inflation"),
       avgPct: fieldNum("ret-avg"),
+      volPct: fieldNum("ret-vol"),
       account: pressed("account"),
       filing: pressed("filing"),
       housingMonth: fieldNum("housing"),
@@ -103,9 +120,11 @@ export function boot(root) {
     set("raise", trimNum(input.raise * 100));
     setChoice("mega", input.mega ? "1" : "0");
     setMoney("ss", input.ssAnnual);
+    paintSs(input);
     set("ss-age", String(input.ssAge));
     set("inflation", trimNum(input.inflation * 100));
     set("ret-avg", trimNum(input.avg * 100));
+    set("ret-vol", trimNum(input.vol * 100));
     setChoice("account", input.account);
     setChoice("filing", input.filing);
     setMoney("housing", input.housingMonth);
@@ -287,7 +306,6 @@ export function boot(root) {
     answer("balance-fold", cautious.depletedAge == null ? "Lasts" : "Gone by " + ageLabel(cautious.depletedAge));
     answer("you", input.age + ", " + moneyShort(input.salary) + " pay");
     answer("then", input.home === "own" ? "Home paid off" : "Still renting");
-    answer("markets", trimNum(input.avg * 100) + "% a year");
 
     paths.forEach((p) => {
       $(p.key + "-burn").textContent = money(p.burn);
@@ -445,10 +463,11 @@ export function boot(root) {
       ["osave", Math.round(input.otherSaveMonth), DEFAULTS.otherSaveMonth],
       ["home", input.home, DEFAULTS.home],
       ["carry", Math.round(input.ownCarry), DEFAULTS.ownCarry],
-      ["ss", Math.round(input.ssAnnual), DEFAULTS.ssAnnual],
+      ["ss", ssTyped ? Math.round(input.ssAnnual) : "", ""],
       ["ssage", input.ssAge, DEFAULTS.ssAge],
       ["infl", trimNum(input.inflation * 100), String(DEFAULTS.inflationPct)],
       ["r1", trimNum(input.avg * 100), String(DEFAULTS.avgPct)],
+      ["swing", trimNum(input.vol * 100), String(DEFAULTS.volPct)],
       ["acct", input.account, DEFAULTS.account],
       ["file", input.filing, DEFAULTS.filing],
     ];
@@ -465,6 +484,8 @@ export function boot(root) {
   function onEdit(event) {
     const t = event.target;
     if (!(t instanceof HTMLElement) || !root.contains(t)) return;
+    // Clearing the box goes back to the estimate.
+    if (t.id === "ss") ssTyped = t.value.trim() !== "";
     if (t.classList.contains("money") && event.type === "input") {
       formatMoneyLive(t);
     }
@@ -509,7 +530,7 @@ export function boot(root) {
   };
   root.addEventListener("click", onPick);
 
-  bindKnobs(root);
+  window.KnobNums.sliders(root);
   if (window.KnobNums) {
     window.KnobNums.bind({
       commit: commitKnob,
@@ -621,7 +642,8 @@ export function boot(root) {
 
   function loadInitial() {
     const q = new URLSearchParams(location.search);
-    const fromUrl = q.has("age") || q.has("bal") || q.has("adj") || q.has("retire");
+    // The house pages mark their links with share=1. Those settings are not for this page.
+    const fromUrl = q.has("age") || q.has("bal") || q.has("adj") || q.has("retire") || (!q.has("share") && [...q.keys()].length > 0);
     try {
       OLD_STORAGE.forEach((k) => localStorage.removeItem(k));
     } catch (err) {
@@ -642,6 +664,7 @@ export function boot(root) {
           ssAge: q.get("ssage"),
           inflationPct: q.get("infl"),
           avgPct: q.get("r1"),
+          volPct: q.get("swing"),
           belowPct: q.get("r2"),
           badPct: q.get("r3"),
           account: q.get("acct"),
@@ -652,6 +675,7 @@ export function boot(root) {
           ownCarry: q.get("carry"),
         }
       : {};
+    ssTyped = dropEmpty(src).ssAnnual != null;
     const input = normalize({ ...DEFAULTS, ...dropEmpty(src) });
     applyNormalized(input, null);
     setMoney("balance-amt", input.balance);
@@ -674,7 +698,7 @@ function makeSweeper(kind, compute, onDone) {
     }, 0);
   };
   try {
-    worker = new Worker(new URL("./start-worker.js?v=6", import.meta.url), { type: "module" });
+    worker = new Worker(new URL("./start-worker.js?v=7", import.meta.url), { type: "module" });
   } catch (err) {
     worker = null;
   }
@@ -1042,51 +1066,6 @@ function dropEmpty(src) {
     if (v !== null && v !== undefined && v !== "") out[k] = v;
   });
   return out;
-}
-
-function bindKnobs(root) {
-  root.querySelectorAll(".vrange").forEach((box) => {
-    const el = box.querySelector('input[type="range"]');
-    if (!el) return;
-    function valueFromX(clientX) {
-      const rect = box.getBoundingClientRect();
-      const pad = 14;
-      const span = Math.max(1, rect.width - pad * 2);
-      let t = (clientX - rect.left - pad) / span;
-      t = Math.min(1, Math.max(0, t));
-      const min = parseFloat(el.min);
-      const max = parseFloat(el.max);
-      const step = parseFloat(el.step) || 1;
-      let v = min + Math.round((min + t * (max - min) - min) / step) * step;
-      v = Math.min(max, Math.max(min, v));
-      return Math.round(v * 1000) / 1000;
-    }
-    function setFromEvent(event, commit) {
-      const v = valueFromX(event.clientX);
-      if (String(v) !== el.value) {
-        el.value = String(v);
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-      if (commit) el.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-    box.addEventListener("pointerdown", (event) => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      box.setPointerCapture(event.pointerId);
-      setFromEvent(event, false);
-    });
-    box.addEventListener("pointermove", (event) => {
-      if (!box.hasPointerCapture(event.pointerId)) return;
-      setFromEvent(event, false);
-    });
-    box.addEventListener("pointerup", (event) => {
-      if (!box.hasPointerCapture(event.pointerId)) return;
-      setFromEvent(event, true);
-    });
-    box.addEventListener("pointercancel", (event) => {
-      if (!box.hasPointerCapture(event.pointerId)) return;
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-  });
 }
 
 // A signed dollar amount: "-10k", "−10,000", "+5000".

@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0e0e0c" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <title>Will it last?</title>
-<link rel="stylesheet" href="css/styles.css?v=42">
+<link rel="stylesheet" href="css/styles.css?v=43">
 <style>
   .legend {
     display: flex;
@@ -217,9 +217,9 @@
 <body>
 <header class="wrap">
   <nav class="pages" aria-label="Which comparison">
-    <a href="index.html?v=19">Live in it</a>
-    <a href="rental.html?v=19">Rent it out</a>
-    <a href="retirement.html?v=19" aria-current="page">Retire</a>
+    <a href="index.html?v=20">Live in it</a>
+    <a href="rental.html?v=20">Rent it out</a>
+    <a href="retirement.html?v=20" aria-current="page">Retire</a>
   </nav>
   <h1>Will it last?</h1>
   <p class="lede">Save enough to spend what you want in 9 of 10 markets. Today's dollars.</p>
@@ -367,7 +367,7 @@
             <label for="ss">Social Security</label>
             <div class="control">
               <span class="unit prefix">$</span>
-              <input id="ss" class="money" inputmode="decimal" autocomplete="off" value="24,000">
+              <input id="ss" class="money" inputmode="decimal" autocomplete="off" value="">
               <span class="unit">/yr</span>
             </div>
           </div>
@@ -391,17 +391,29 @@
               <span class="unit">/yr</span>
             </div>
           </div>
-          <p class="hint span-2">Upkeep on a paid-off home runs 2.5 to 3% of its price a year. Use a minus sign to spend less.</p>
+          <p class="hint span-2">Upkeep on a paid-off home runs 2.5 to 3% of its price a year. Use a minus sign to spend less. Taxes are federal and California.</p>
+          <p class="hint span-2" id="ss-hint"></p>
+          <details class="why span-2">
+            <summary>Where this comes from</summary>
+            <p class="hint">The 2026 formula from the Social Security Administration, for one earner with pay like today's from age 22 until you retire. The shortfall is from the June 2026 Trustees Report. Congress may fix it. Your own number is at ssa.gov/myaccount; type it in, or clear the box to go back to this estimate.</p>
+          </details>
         </div>
       </details>
-      <details class="fold" id="markets">
-        <summary><span>Markets and inflation</span><span class="a" id="markets-a"></span></summary>
+      <details class="fold" id="stocks">
+        <summary><span>Stock market</span><span class="a" id="stocks-a"></span></summary>
         <div class="fields">
           <div class="field">
-            <label for="ret-avg">Stock return</label>
+            <label for="ret-avg">Average year</label>
             <div class="control">
               <input id="ret-avg" type="number" min="-20" max="30" step="0.1" value="7.9" inputmode="decimal">
               <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ret-vol">Yearly swings</label>
+            <div class="control">
+              <input id="ret-vol" type="number" min="0" max="40" step="0.1" value="19.3" inputmode="decimal">
+              <span class="unit">± %</span>
             </div>
           </div>
           <div class="field">
@@ -411,11 +423,26 @@
               <span class="unit">%/yr</span>
             </div>
           </div>
+          <div class="growth-read span-2">
+            <div class="steps">
+              <div class="step"><span class="expr">An average year</span><span class="val" id="stock-mean">—</span></div>
+              <div class="step"><span class="expr">Lost to swings</span><span class="val" id="stock-lost">—</span></div>
+              <div class="step total"><span class="expr">What it typically grows</span><span class="val" id="stock-grow">—</span></div>
+            </div>
+            <p class="hint" id="stock-say"></p>
+            <p class="growth-years" id="stock-years"></p>
+            <div class="meta">
+              <div><div class="k">Bad 1 in 10</div><div class="v" id="stock-low">—</div></div>
+              <div><div class="k">Typical</div><div class="v" id="stock-mid">—</div></div>
+              <div><div class="k">Good 1 in 10</div><div class="v" id="stock-high">—</div></div>
+            </div>
+          </div>
           <details class="why span-2">
             <summary>Where these come from</summary>
-            <p class="hint">Each simulated year is a real S&P 500 year, dividends included, from 1928 through 2025, kept in 5-year stretches so a crash that lasted still lasts. This box shifts that history so the average year matches what you type.</p>
-            <p class="hint">With real swings a typical path grows about two points a year slower. 7.9% is today's building-block forecast: it compounds at about 3.7% a year after inflation (the S&amp;P 500's 1.1% dividend yield plus 3.0% real earnings growth, valuations held flat; Shiller's data, November 2026).</p>
-            <p class="hint">U.S. stocks averaged 11.9% from 1928, when dividends paid 3–4% and valuations tripled. Inflation defaults to the 2.2% the bond market expects (10-year breakeven).</p>
+            <p class="hint">Every simulated year is a real S&amp;P 500 year from 1928 through 2025, dividends included, kept in 5-year stretches so a crash that lasted still lasts. Your average shifts those years up or down, and your swings stretch or shrink them.</p>
+            <p class="hint">7.9% is a forecast for November 2026, not the past. The S&amp;P 500 pays 1.1% in dividends and its earnings grow about 3.0% a year after inflation, averaged with a second forecast from its 2.5% earnings yield, with prices as high as they are now. History's 11.9% came with 3–4% dividends and prices that tripled against earnings.</p>
+            <p class="hint">19.3% is how much those years really varied after inflation. Since 1950 it was 17%.</p>
+            <p class="hint">Inflation is the 2.2% the bond market expects over 10 years.</p>
           </details>
         </div>
       </details>
@@ -585,8 +612,9 @@
   <p>Real stock years since 1928, not a smooth average. Estimates, not tax or investment advice.</p>
 </footer>
 
-<script src="js/page.js?v=1"></script>
-<script src="js/knobs.js?v=2"></script>
-<script type="module" src="js/retirement.js?v=32"></script>
+<script src="js/page.js?v=2"></script>
+<script src="js/knobs.js?v=3"></script>
+<script src="js/growth.js?v=1"></script>
+<script type="module" src="js/retirement.js?v=33"></script>
 </body>
 </html>

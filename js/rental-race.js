@@ -23,6 +23,28 @@
     // side of the forecast (one standard deviation), homes and rents 0.75. An assumption. Without it, sizing
     // a bet for growth treats a guess as a fact and bets too much.
     unsureStock: 0.015, unsureHome: 0.0075 };
+  // The two together, a whole area's prices: 8.5% a year. Typing another number stretches both alike.
+  var HOME_SWING = 0.085;
+
+  function homeSwing(vol) {
+    if (typeof vol !== 'number' || !(vol >= 0) || vol === HOME_SWING) return RISK;
+    var k = vol / HOME_SWING;
+    return Object.assign({}, RISK, { common: RISK.common * k, metro: RISK.metro * k });
+  }
+
+  // Home price variance after T years, and how much of each stock year is still in it.
+  function homeSpread(risk, vol, T) {
+    var push = Math.sqrt(1 - risk.carry * risk.carry) * risk.common;
+    var v = risk.metro * risk.metro * T + risk.house * risk.house;
+    var link = [];
+    for (var y = 0; y < T; y++) {
+      var kept = push * (1 - Math.pow(risk.carry, T - y)) / (1 - risk.carry);
+      v += kept * kept;
+      link.push(vol * risk.stockLink * kept);
+    }
+    return { variance: v, link: link };
+  }
+
   var MONTHS_OUT = 6;
   var EVICT_RENT = 4;
   var EVICT_COST = 5000;
@@ -652,5 +674,6 @@
     return ok[0];
   }
 
-  root.RentalRace = { bet: bet, choices: choices, pick: pick, growthValue: growthValue, run: run, settings: settings, market: market, landlord: landlord, investor: investor, RISK: RISK };
+  root.RentalRace = { bet: bet, choices: choices, pick: pick, growthValue: growthValue, run: run, settings: settings, market: market, landlord: landlord, investor: investor, RISK: RISK,
+    homeSwing: homeSwing, homeSpread: homeSpread };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -285,6 +285,7 @@
       scaleManagement: readNum('scale-mgmt') / 100,
       scaleRepairs: readNum('scale-repairs') / 100,
       marginRate: readNum('margin-rate') / 100,
+      risk: RentalRace.homeSwing(Math.max(0, readNum('home-vol')) / 100),
       livingMonth: Math.max(0, readNum('living')),
       shelterMonth: Math.max(0, readNum('shelter'))
     };
@@ -657,7 +658,7 @@
     var kelly = race.plan === 'kelly';
     var none = kelly && !kellyPick;
     var looking = kelly && kellyPick === undefined;
-    if (kelly) paintSurplus($('stat-ahead'), 'Kelly bet on rentals', looking ? 'Working…' : none ? 'None' : 'Up to ' + times(kellyPick.exposure) + ' net worth', looking ? '' : none ? 'neg' : 'pos');
+    if (kelly) paintSurplus($('stat-ahead'), 'How much to put in rentals (Kelly)', looking ? 'Working…' : none ? 'None' : 'Up to ' + times(kellyPick.exposure) + ' net worth', looking ? '' : none ? 'neg' : 'pos');
     else paintSurplus($('stat-ahead'), 'Rentals beat stocks in', Math.round(end.ahead * 100) + ' of 100 markets', race.value >= 1.02 * race.stockValue ? 'pos' : race.value < race.stockValue ? 'neg' : '');
     fillRows('vs-body', [
       { cells: ['Typical', compactMoney(end.home.mid), compactMoney(end.stock.mid)] },
@@ -696,6 +697,7 @@
   }
 
   function goTo(at) {
+    var before = Page.links.look();
     $('state').value = at.code;
     fillCities();
     $('city').value = at.city.id;
@@ -708,6 +710,7 @@
     applyUpkeep();
     applyRent();
     applyLand();
+    Page.links.settle(before);
     refresh();
     scheduleQuery();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -854,7 +857,7 @@
         var run = RentalRace.bet(row[1], Object.assign({}, set, row[2]), choice, false);
         hurt.push({ cells: [row[0], against(run), percent(run.forced)] });
         if (index) return;
-        $('bite-lead').textContent = (kellyPick ? 'At the Kelly bet' : 'If you bought anyway, up to 2× your net worth') + ', with one thing going differently.';
+        $('bite-lead').textContent = (kellyPick ? 'At the Kelly bet' : 'If you bought anyway, up to 2× your net worth') + ', with one thing going differently. Against stocks is how much more or less your money is worth once the bad outcomes are counted.';
         $('bite-note').textContent = 'Keep cash you can reach: in the worst year of a bad 1 in 10 markets, the homes took ' + compactMoney(run.worst.high)
           + ' beyond the rent. A crash or a layoff hits stocks and savings too, so rentals can gain on stocks while you are being forced to sell.';
       });
@@ -976,10 +979,13 @@
     if (cross > 0 && !result.totals.endsAhead) note = 'The rental leads at ' + formatDuration(cross) + ', then falls behind.';
     $('stat-note').textContent = note;
 
-    $('stock-hint').textContent = 'A ' + rateText(input.stockReturn) + '% expected return with ' + rateText(input.stockVol)
-      + '% volatility compounds at ' + rateText(result.stockTypical) + '% on a typical path, '
-      + rateText(result.stockTypical - input.investmentDrag) + '% after drag. '
-      + ($('basis').value === 'history' ? 'The S&P 500 averaged 12.6% from 1991 to 2025 and compounded 11.1%.' : HomeMarkets.STOCK_FORECAST.note);
+    var stockGrow = result.stockTypical - input.investmentDrag;
+    var past = $('basis').value === 'history';
+    Growth.stocks({ mean: input.stockReturn, vol: input.stockVol, drag: input.investmentDrag, grow: stockGrow, years: input.horizonYears,
+      spread: Growth.spread(stockGrow, input.stockVol, input.inflation, input.horizonYears) });
+    Growth.homes({ grow: input.homeAppreciation, vol: Math.max(0, readNum('home-vol')) / 100, inflation: input.inflation, price: input.price, years: input.horizonYears });
+    $('stock-hint').textContent = past ? HomeMarkets.STOCK_HISTORY.note : HomeMarkets.STOCK_FORECAST.note;
+    $('swing-hint').textContent = past ? '' : HomeMarkets.STOCK_FORECAST.swings;
     var gPlace = HomeMarkets.place(marketCode(), $('city').value);
     var rentArea = gPlace ? gPlace.rentCpi : null;
     var rg = input.rentGrowth;
@@ -990,12 +996,12 @@
       + (rentArea ? ' Rents in ' + rentArea.name + ' grew ' + rentArea.rate.toFixed(2) + '% a year from 1990 to 2025 (BLS).' : '');
     var gLabel = gPlace ? (gPlace.kind === 'city' ? gPlace.city.name : gPlace.state.name) : '';
     $('basis-hint').textContent = ($('basis').value === 'history' ? 'What homes, rents, and stocks did here since 1991.'
-      : 'Stocks ' + rateText(result.stockTypical) + '%, homes ' + rateText(input.homeAppreciation) + '% a year on a typical path.')
+      : 'Stocks ' + rateText(result.stockTypical - input.investmentDrag) + '%, homes ' + rateText(input.homeAppreciation) + '% a year on a typical path.')
       + (input.exit === 'keep' ? ' Nothing is sold or taxed at the end.' : ' Everything is sold and taxed at the end.');
     Page.answer('you', compactMoney(set.startCash) + ', ' + compactMoney(input.income) + ' pay');
     Page.answer('grow', { kelly: 'Kelly', equity: 'Borrow on equity', save: 'Save up', one: 'Buy one' }[$('plan').value]);
     Page.answer('assume', $('basis').value === 'history' ? 'Last 35 years' : 'Forecast');
-    Page.answer('home', formatNumber(100 * (first.propertyTax + first.insurance + first.maintenance + first.hoa) * 12 / Math.max(1, input.price), 1) + '% a year');
+    Page.answer('home', formatNumber(100 * (first.propertyTax + first.insurance + first.maintenance + first.hoa) * 12 / Math.max(1, input.price), 1) + '% of price');
     var landPct = Math.round(input.landFraction * 100);
     if (gPlace && gPlace.landShare != null) {
       var landWhere = gPlace.landFrom === 'city' ? gPlace.city.name : gPlace.state.name;
@@ -1126,6 +1132,8 @@
     { key: 'dropyr', id: 'rate-year', def: 3 }
   ];
 
+  var FILLED = ['extra', 'reserve', 'lender-room', 'late-rate', 'scale-mgmt', 'scale-repairs', 'margin-rate', 'insurance', 'maintenance', 'maint-min', 'vacancy', 'management', 'hoa', 'tax-rate', 'tax-growth', 'land', 'home-app', 'home-vol', 'rent-growth', 'stock-return', 'stock-vol', 'drag', 'horizon', 'inflation', 'ins-growth', 'loan-years', 'pmi-rate', 'closing', 'selling'];
+
   function writeQuery() {
     var params = new URLSearchParams();
     SHARE.forEach(function (item) {
@@ -1137,6 +1145,7 @@
     });
     if (operator) params.set('mode', 'operator');
     if (rentTyped) params.set('ask', String(Math.round(readNum('rent'))));
+    Page.links.write(params);
     var next = params.toString();
     if (next) next = 'share=1&' + next;
     var url = location.pathname + (next ? '?' + next : '') + location.hash;
@@ -1212,10 +1221,12 @@
     setMode(on);
     syncDownFromPct();
     refresh();
+    scheduleQuery();
   }
 
   function onEdit(event) {
     var id = event.target.id;
+    var before = Page.links.look();
     var slider = event.target.type === 'range';
     if (!slider && MONEY_IDS.indexOf(id) !== -1 && event.type === 'input') formatMoneyLive(event.target);
     if (slider) paintSlider(event.target);
@@ -1253,6 +1264,8 @@
     } else if (id === 'down-amt') {
       syncPctFromAmt();
     }
+    Page.links.settle(before, id);
+    scheduleQuery();
     if (slider && event.type === 'input') {
       scheduleLive();
       return;
@@ -1271,50 +1284,6 @@
   $('mode-passive').addEventListener('click', function () { switchMode(false); });
   $('mode-operator').addEventListener('click', function () { switchMode(true); });
 
-  function bindKnobs() {
-    document.querySelectorAll('.vrange').forEach(function (box) {
-      var el = box.querySelector('input[type="range"]');
-      if (!el) return;
-      function valueFromX(clientX) {
-        var rect = box.getBoundingClientRect();
-        var pad = 14;
-        var span = Math.max(1, rect.width - pad * 2);
-        var t = (clientX - rect.left - pad) / span;
-        if (t < 0) t = 0;
-        if (t > 1) t = 1;
-        var min = parseFloat(el.min);
-        var max = parseFloat(el.max);
-        var step = parseFloat(el.step) || 1;
-        var raw = min + t * (max - min);
-        var v = min + Math.round((raw - min) / step) * step;
-        if (v < min) v = min;
-        if (v > max) v = max;
-        return Math.round(v * 1000) / 1000;
-      }
-      function setFromEvent(event, commit) {
-        var v = valueFromX(event.clientX);
-        if (String(v) !== el.value) {
-          el.value = String(v);
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        if (commit) el.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-      box.addEventListener('pointerdown', function (event) {
-        if (event.pointerType === 'mouse' && event.button !== 0) return;
-        box.setPointerCapture(event.pointerId);
-        setFromEvent(event, false);
-      });
-      box.addEventListener('pointermove', function (event) {
-        if (!box.hasPointerCapture(event.pointerId)) return;
-        setFromEvent(event, false);
-      });
-      box.addEventListener('pointerup', function (event) {
-        if (!box.hasPointerCapture(event.pointerId)) return;
-        setFromEvent(event, true);
-      });
-    });
-  }
-
   Page.onOpen('kelly', function () { drawKelly(); });
   Page.onOpen('map', renderMap);
   Object.keys(LAZY).forEach(function (id) { Page.onOpen(id, function () { openLazy(id); }); });
@@ -1330,6 +1299,8 @@
     try { applyUpkeep(); } catch (err) { console.error(err); }
     try { syncDownFromPct(); } catch (err) { console.error(err); }
     try { applyRent(); } catch (err) { console.error(err); }
+    Page.links.start(FILLED);
+    Page.links.read(MONEY_IDS);
     paintSliders();
     if (window.KnobNums) {
       KnobNums.bind({
@@ -1342,7 +1313,7 @@
         paint: function (id) { paintSlider($(id)); }
       });
     }
-    bindKnobs();
+    KnobNums.sliders(document);
     refresh();
     writeQuery();
   }

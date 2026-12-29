@@ -64,5 +64,61 @@
     }, true);
   }
 
-  root.KnobNums = { bind: bind, parse: parse };
+  // Sliders. A mouse sets the value at once. A finger has to move sideways or tap, so swiping up or down over a
+  // slider scrolls the page and leaves the number alone. The browser cancels the touch when it starts to scroll.
+  var SIDEWAYS = 6;
+
+  function sliders(host) {
+    host.querySelectorAll('.vrange').forEach(function (box) {
+      var el = box.querySelector('input[type="range"]');
+      if (!el) return;
+      var held = null;
+
+      function set(event) {
+        var rect = box.getBoundingClientRect();
+        var pad = 14;
+        var t = Math.min(1, Math.max(0, (event.clientX - rect.left - pad) / Math.max(1, rect.width - pad * 2)));
+        var min = parseFloat(el.min);
+        var max = parseFloat(el.max);
+        var step = parseFloat(el.step) || 1;
+        var v = Math.min(max, Math.max(min, min + Math.round(t * (max - min) / step) * step));
+        v = String(Math.round(v * 1000) / 1000);
+        if (v === el.value) return;
+        el.value = v;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      function commit() { el.dispatchEvent(new Event('change', { bubbles: true })); }
+
+      box.addEventListener('pointerdown', function (event) {
+        if (held || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        held = { id: event.pointerId, x: event.clientX, moving: event.pointerType === 'mouse' };
+        if (!held.moving) return;
+        box.setPointerCapture(event.pointerId);
+        set(event);
+      });
+      box.addEventListener('pointermove', function (event) {
+        if (!held || held.id !== event.pointerId) return;
+        if (!held.moving) {
+          if (Math.abs(event.clientX - held.x) < SIDEWAYS) return;
+          held.moving = true;
+          box.setPointerCapture(event.pointerId);
+        }
+        set(event);
+      });
+      box.addEventListener('pointerup', function (event) {
+        if (!held || held.id !== event.pointerId) return;
+        held = null;
+        set(event);
+        commit();
+      });
+      box.addEventListener('pointercancel', function (event) {
+        if (!held || held.id !== event.pointerId) return;
+        var moved = held.moving;
+        held = null;
+        if (moved) commit();
+      });
+    });
+  }
+
+  root.KnobNums = { bind: bind, parse: parse, sliders: sliders };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

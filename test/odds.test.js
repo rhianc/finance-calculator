@@ -101,6 +101,22 @@ function chance(change) { return HomeOdds.odds(but(change), [10])[0].ahead; }
 check('higher rent helps buying', chance({ rentMonth: 3000 }) > chance({ rentMonth: 2000 }));
 check('a higher loan rate hurts buying', chance({ rentMonth: 2200, annualRate: 0.08 }) < chance({ rentMonth: 2200, annualRate: 0.05 }));
 
+// Wider home price swings: the formula's spread is the one the simulated markets have.
+[0.085, 0.15].forEach(function (vol) {
+  var risk = RentalRace.homeSwing(vol);
+  var set = RentalRace.settings({ risk: Object.assign({}, risk, { unsureHome: 0 }) });
+  var spec = RentalModel.normalize({ price: 400000, downPayment: 80000, rentMonth: 2400, homeAppreciation: 0.03, stockVol: 0.19, stockReturn: 0.079 });
+  var logs = [];
+  for (var i = 0; i < 6000; i++) logs.push(Math.log(RentalRace.market(spec, set, i, 10).price[0][10]) - 10 * Math.log(1.03));
+  var sd = Math.sqrt(logs.reduce(function (a, b) { return a + b * b; }, 0) / logs.length);
+  var want = Math.sqrt(RentalRace.homeSpread(risk, 0.19, 10).variance - risk.house * risk.house);
+  check('home swings of ' + 100 * vol + '% spread prices as the formula says', Math.abs(sd / want - 1) < 0.03, (100 * sd).toFixed(1) + ' vs ' + (100 * want).toFixed(1));
+});
+var steady = HomeOdds.odds(but({ homeVol: 0.03 }), [10])[0].buy;
+var wild = HomeOdds.odds(but({ homeVol: 0.15 }), [10])[0].buy;
+check('bigger home swings widen the outcomes of buying', wild.high - wild.low > steady.high - steady.low);
+check('8.5% is the default swing', HomeOdds.odds(but({ homeVol: 0.085 }), [10])[0].ahead === HomeOdds.odds(but({}), [10])[0].ahead);
+
 if (failed) {
   print(failed + ' failed');
   quit(1);

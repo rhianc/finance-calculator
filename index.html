@@ -9,14 +9,14 @@
 <meta name="theme-color" content="#0e0e0c" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <title>Buy or rent?</title>
-<link rel="stylesheet" href="css/styles.css?v=42">
+<link rel="stylesheet" href="css/styles.css?v=43">
 </head>
 <body>
 <header class="wrap">
   <nav class="pages" aria-label="Which comparison">
-    <a href="index.html?v=19" aria-current="page">Live in it</a>
-    <a href="rental.html?v=19">Rent it out</a>
-    <a href="retirement.html?v=19">Retire</a>
+    <a href="index.html?v=20" aria-current="page">Live in it</a>
+    <a href="rental.html?v=20">Rent it out</a>
+    <a href="retirement.html?v=20">Retire</a>
   </nav>
   <h1>Buy or rent?</h1>
   <p class="lede">Buy a home, or rent it and invest the difference.</p>
@@ -162,20 +162,6 @@
         <summary><span>Costs of this home</span><span class="a" id="home-a"></span></summary>
         <div class="fields">
           <div class="field">
-            <label for="home-app">Home growth</label>
-            <div class="control">
-              <input id="home-app" type="number" min="-10" max="20" step="0.01" value="4.14" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="rent-growth">Rent growth</label>
-            <div class="control">
-              <input id="rent-growth" type="number" min="-10" max="20" step="0.01" value="4.14" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
             <label for="insurance">Insurance</label>
             <div class="control">
               <input id="insurance" inputmode="decimal" autocomplete="off" value="3,400">
@@ -221,11 +207,102 @@
           <p class="hint span-2">Filled in for the place and price. A change sticks until you change one of those.</p>
           <details class="why span-2">
             <summary>Where these come from</summary>
-            <p class="hint" id="app-hint"></p>
-            <p class="hint" id="rent-growth-hint"></p>
             <p class="hint" id="tax-hint"></p>
             <p class="hint" id="cost-hint"></p>
             <p class="hint" id="tax-readout"></p>
+          </details>
+        </div>
+      </details>
+      <details class="fold" id="prices">
+        <summary><span>Home prices</span><span class="a" id="prices-a"></span></summary>
+        <div class="fields">
+          <div class="field">
+            <label for="home-app">Typical growth</label>
+            <div class="control">
+              <input id="home-app" type="number" min="-10" max="20" step="0.01" value="4.14" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="home-vol">Yearly swings</label>
+            <div class="control">
+              <input id="home-vol" type="number" min="0" max="40" step="0.5" value="8.5" inputmode="decimal">
+              <span class="unit">± %</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="rent-growth">Rent growth</label>
+            <div class="control">
+              <input id="rent-growth" type="number" min="-10" max="20" step="0.01" value="4.14" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="growth-read span-2">
+            <div class="steps">
+              <div class="step"><span class="expr">Typical growth</span><span class="val" id="home-typical">—</span></div>
+              <div class="step"><span class="expr">Inflation</span><span class="val" id="home-inflation">—</span></div>
+              <div class="step total"><span class="expr">Growth after inflation</span><span class="val" id="home-real">—</span></div>
+            </div>
+            <p class="hint">Unlike the stock average, this is already the typical pace, so swings take nothing more off. A single house also lands about 10% above or below its area when it sells.</p>
+            <p class="growth-years" id="home-years"></p>
+            <div class="meta">
+              <div><div class="k">Bad 1 in 10</div><div class="v" id="home-low">—</div></div>
+              <div><div class="k">Typical</div><div class="v" id="home-mid">—</div></div>
+              <div><div class="k">Good 1 in 10</div><div class="v" id="home-high">—</div></div>
+            </div>
+          </div>
+          <details class="why span-2">
+            <summary>Where these come from</summary>
+            <p class="hint" id="app-hint"></p>
+            <p class="hint" id="rent-growth-hint"></p>
+            <p class="hint">8.5% is how much prices in one metro moved around their trend each year from 1991 to 2026, in 19 metros (Case-Shiller).</p>
+          </details>
+        </div>
+      </details>
+      <details class="fold" id="stocks">
+        <summary><span>Stock market</span><span class="a" id="stocks-a"></span></summary>
+        <div class="fields">
+          <div class="field">
+            <label for="stock-return">Average year</label>
+            <div class="control">
+              <input id="stock-return" type="number" min="-20" max="20" step="0.1" value="7.9" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="stock-vol">Yearly swings</label>
+            <div class="control">
+              <input id="stock-vol" type="number" min="0" max="60" step="1" value="19" inputmode="decimal">
+              <span class="unit">± %</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="drag">Tax on dividends</label>
+            <div class="control">
+              <input id="drag" type="number" min="0" max="10" step="0.1" value="0.4" inputmode="decimal">
+              <span class="unit">%/yr</span>
+            </div>
+          </div>
+          <div class="growth-read span-2">
+            <div class="steps">
+              <div class="step"><span class="expr">An average year</span><span class="val" id="stock-mean">—</span></div>
+              <div class="step"><span class="expr">Lost to swings</span><span class="val" id="stock-lost">—</span></div>
+              <div class="step"><span class="expr">Tax on dividends</span><span class="val" id="stock-drag">—</span></div>
+              <div class="step total"><span class="expr">What it typically grows</span><span class="val" id="stock-grow">—</span></div>
+            </div>
+            <p class="hint" id="stock-say"></p>
+            <p class="growth-years" id="stock-years"></p>
+            <div class="meta">
+              <div><div class="k">Bad 1 in 10</div><div class="v" id="stock-low">—</div></div>
+              <div><div class="k">Typical</div><div class="v" id="stock-mid">—</div></div>
+              <div><div class="k">Good 1 in 10</div><div class="v" id="stock-high">—</div></div>
+            </div>
+          </div>
+          <details class="why span-2">
+            <summary>Where these come from</summary>
+            <p class="hint" id="stock-hint"></p>
+            <p class="hint" id="swing-hint"></p>
+            <p class="hint">Dividends are taxed every year, about 0.4% for an index fund at a high California rate.</p>
           </details>
         </div>
       </details>
@@ -263,30 +340,9 @@
           <p class="hint span-2" id="basis-hint"></p>
           <p class="hint span-2" id="refi-hint"></p>
           <div class="field">
-            <label for="stock-return">Stock return</label>
-            <div class="control">
-              <input id="stock-return" type="number" min="-20" max="20" step="0.1" value="7.9" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="stock-vol">Stock swings</label>
-            <div class="control">
-              <input id="stock-vol" type="number" min="0" max="60" step="1" value="19" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
             <label for="inflation">Inflation</label>
             <div class="control">
               <input id="inflation" type="number" min="0" max="15" step="0.1" value="2.2" inputmode="decimal">
-              <span class="unit">%/yr</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="drag">Tax on dividends</label>
-            <div class="control">
-              <input id="drag" type="number" min="0" max="10" step="0.1" value="0.4" inputmode="decimal">
               <span class="unit">%/yr</span>
             </div>
           </div>
@@ -334,8 +390,7 @@
           </div>
           <details class="why span-2">
             <summary>Where these come from</summary>
-            <p class="hint" id="stock-hint"></p>
-            <p class="hint">PMI is charged until the balance reaches 80% of the price, when you can ask to cancel it. By law it ends on its own at 78%. Drag is the tax on dividends each year, about 0.4% for an index fund at a high California rate. Costs step up with inflation each year.</p>
+            <p class="hint">PMI is charged until the balance reaches 80% of the price, when you can ask to cancel it. By law it ends on its own at 78%. Costs step up with inflation each year.</p>
           </details>
         </div>
       </details>
@@ -370,7 +425,7 @@
               <tbody id="odds-body"></tbody>
             </table>
           </div>
-          <p class="hint">Net worth in today's dollars, after tax. Kelly picks what grows money fastest without going broke.</p>
+          <p class="hint">Net worth in today's dollars, after tax. Kelly picks what grows money fastest without going broke. "Buy, by 20%" means buying is worth 20% more once the bad outcomes are counted.</p>
         </div>
       </details>
       <details class="row" id="tip">
@@ -659,17 +714,18 @@
 <script src="js/taxes.js?v=14"></script>
 <script src="js/rates.js?v=1"></script>
 <script src="js/model.js?v=16"></script>
-<script src="js/markets.js?v=19"></script>
+<script src="js/markets.js?v=20"></script>
 <script src="js/rental-model.js?v=19"></script>
-<script src="js/rental-race.js?v=4"></script>
-<script src="js/odds.js?v=2"></script>
+<script src="js/rental-race.js?v=5"></script>
+<script src="js/odds.js?v=3"></script>
 <script src="js/carry.js?v=1"></script>
 <script src="js/places.js?v=1"></script>
 <script src="js/redfin.js?v=1"></script>
-<script src="js/page.js?v=1"></script>
+<script src="js/page.js?v=2"></script>
 <script src="js/heatmap.js?v=1"></script>
 <script src="js/charts.js?v=34"></script>
-<script src="js/knobs.js?v=2"></script>
-<script src="js/main.js?v=35"></script>
+<script src="js/knobs.js?v=3"></script>
+<script src="js/growth.js?v=1"></script>
+<script src="js/main.js?v=36"></script>
 </body>
 </html>

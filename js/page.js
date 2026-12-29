@@ -52,6 +52,38 @@
     }));
   }
 
+  // Numbers the page fills in itself. A link carries only the ones you changed.
+  var filled = {};
+  var plain = function (el) { return el.value.replace(/,/g, ''); };
+  var links = {
+    start: function (ids) { ids.forEach(function (id) { filled[id] = plain($(id)); }); },
+    look: function () { var now = {}; Object.keys(filled).forEach(function (id) { now[id] = plain($(id)); }); return now; },
+    // After an edit to `typed`, anything else that moved was filled in again by the page.
+    settle: function (before, typed) {
+      Object.keys(filled).forEach(function (id) { if (id !== typed && plain($(id)) !== before[id]) filled[id] = plain($(id)); });
+    },
+    write: function (params) {
+      Object.keys(filled).forEach(function (id) {
+        var now = plain($(id));
+        if (now !== '' && now !== filled[id] && (isNaN(now) || Number(now) !== Number(filled[id]))) params.set(id, now);
+      });
+    },
+    read: function (money) {
+      var q = new URLSearchParams(location.search);
+      if (q.get('share') !== '1') return;
+      Object.keys(filled).forEach(function (id) {
+        var el = $(id);
+        if (!q.has(id)) return;
+        if (el.tagName === 'SELECT') {
+          if ([].some.call(el.options, function (o) { return o.value === q.get(id); })) el.value = q.get(id);
+        } else if (q.get(id) !== '' && isFinite(Number(q.get(id)))) {
+          if (money.indexOf(id) !== -1) el.value = Number(q.get(id)).toLocaleString('en-US');
+          else el.value = String(Number(q.get(id)));
+        }
+      });
+    }
+  };
+
   // Links such as <a href="#carry"> open the row they point at.
   document.addEventListener('click', function (event) {
     var link = event.target.closest ? event.target.closest('a[href^="#"]') : null;
@@ -78,5 +110,5 @@
     }).catch(function () {});
   });
 
-  root.Page = { chart: chart, isOpen: isOpen, onOpen: onOpen, redraw: redraw, answer: answer, bar: bar };
+  root.Page = { chart: chart, isOpen: isOpen, onOpen: onOpen, redraw: redraw, answer: answer, bar: bar, links: links };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

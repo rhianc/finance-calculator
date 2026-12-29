@@ -367,7 +367,8 @@
 
   // S&P 500 total return over the same years as the house prices, 1991 to 2025 (Damodaran, histretSP):
   // 12.58% a year on average and 11.12% compounded, which a 16% volatility reproduces.
-  var STOCK_HISTORY = { expected: 12.6, vol: 16, compound: 11.1 };
+  var STOCK_HISTORY = { expected: 12.6, vol: 16, compound: 11.1,
+    note: 'What the S&P 500 did from 1991 to 2025: 12.6% in an average year, 11.1% a year compounded, which 16% swings reproduce.' };
 
   // Stocks, forecast: building blocks, the method behind published capital market assumptions (AQR, "2026 Capital
   // Market Assumptions"): dividend yield + real earnings growth, valuations held flat. Shiller's S&P data
@@ -379,7 +380,8 @@
   // made this way from data published at the time beat the historical average 10 and 20 years ahead on every
   // month since 1906; 8 in 10 decades still landed 6.5 points below to 8.1 above them.
   var STOCK_FORECAST = { expected: 7.9, vol: 19, compound: 6.0, real: 3.7, inflation: 2.2, asOf: 'November 2026',
-    note: "7.9% is the building-block forecast for November 2026, the method behind published long-run forecasts: the S&P 500's 1.1% dividend yield plus 3.0% real earnings growth, cross-checked against its 2.5% earnings yield, with valuations held where they are. That compounds at about 3.7% a year after inflation, 6.0% with the 2.2% inflation the bond market expects. The past's 10% came with 3.7% dividend yields and valuations that tripled." };
+    note: "7.9% is a forecast for November 2026, not the past. The S&P 500 pays 1.1% in dividends and its earnings grow about 3.0% a year after inflation, averaged with a second forecast from its 2.5% earnings yield, with prices as high as they are now. That grows about 3.7% a year after inflation, 6.0% before. The past's 10% came with 3.7% dividends and prices that tripled against earnings.",
+    swings: "19% is how much the S&P 500's yearly returns varied after inflation from 1928 to 2025. Since 1950 it was 17%." };
 
   // Gross yield (a year of rent / value) of single-family houses at a typical price: Zillow ZORI and ZHVI, both
   // single-family only, November 2026. All-homes figures mix in apartments and read about 15% too low.

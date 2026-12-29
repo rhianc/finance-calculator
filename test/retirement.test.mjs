@@ -1,4 +1,4 @@
-import { normalize, project, contributionSplit, taxableSocialSecurity, taxBill, compoundReal, marginalRate, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan, oddsFrom, DEFAULTS } from "../js/retirement-model.js";
+import { normalize, project, contributionSplit, taxableSocialSecurity, taxBill, compoundReal, marginalRate, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan, oddsFrom, socialSecurity, DEFAULTS } from "../js/retirement-model.js";
 
 let failed = 0;
 function check(name, cond) { print((cond ? "ok  " : "FAIL ") + name); if (!cond) failed += 1; }
@@ -39,6 +39,17 @@ const th = takeHome(normalize({ salary: 200000, savePct: 15, account: "tradition
 near("take-home at $200k single, CA: pay less tax, payroll, and the 401(k)", th.live, 200000 - 30854 - 11932.36 - 16939 - 24500, 1);
 near("owning outright swaps rent for carrying costs", retireNeed(normalize({ housingMonth: 3000, home: "own", ownCarry: 15000 }), 100000).need, 100000 - 36000 + 15000, 0.01);
 near("still renting keeps the rent", retireNeed(normalize({ housingMonth: 3000, home: "rent", ownCarry: 15000 }), 100000).need, 100000, 0.01);
+
+// Social Security, 2026 formula: 0.9 x 1,286 + 0.32 x (5,000 - 1,286) a month on $60,000.
+near("Social Security on $60,000 at 67", socialSecurity({ salary: 60000, retireAge: 65, ssAge: 67 }).promised, 28200, 1);
+near("pay over the wage base adds nothing", socialSecurity({ salary: 400000, retireAge: 65, ssAge: 67 }).promised, socialSecurity({ salary: 184500, retireAge: 65, ssAge: 67 }).promised, 1);
+near("claiming at 62 pays 70%", socialSecurity({ salary: 200000, retireAge: 62, ssAge: 62 }).promised / socialSecurity({ salary: 200000, retireAge: 62, ssAge: 67 }).promised, 0.7, 0.002);
+near("waiting to 70 pays 124%", socialSecurity({ salary: 200000, retireAge: 65, ssAge: 70 }).promised / socialSecurity({ salary: 200000, retireAge: 65, ssAge: 67 }).promised, 1.24, 0.002);
+near("the plan counts on what the fund could pay", base.ssAnnual, socialSecurity({ salary: 200000, retireAge: 65, ssAge: 67 }).promised * 0.78, 100);
+near("a number you type wins", normalize({ ssAnnual: 24000 }).ssAnnual, 24000, 0);
+const calm = normalize({ volPct: 0 });
+near("with no swings, money grows at the average", compoundReal(calm), (1 + calm.avg) / (1 + calm.inflation) - 1, 1e-9);
+check("wider swings grow slower", compoundReal(normalize({ volPct: 25 })) < cr && compoundReal(normalize({ volPct: 15 })) > cr);
 
 if (failed) { print(failed + " failed"); } else print("all passed");
 

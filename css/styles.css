@@ -463,7 +463,7 @@ select.bare:focus {
   width: 100%;
   height: 36px;
   margin-top: 0.05rem;
-  touch-action: none;
+  touch-action: pan-y;
   --fill: 0;
 }
 
@@ -841,3 +841,8 @@ tbody th { color: var(--ink); font-size: inherit; font-weight: 500; }
 .why .hint + .hint { margin-top: 0.5rem; }
 .controls .sliders { gap: 0.45rem; }
 @media (min-width: 1000px) { .layout.two { grid-template: "stage controls" auto "rows controls" 1fr / minmax(0, 1fr) 370px; } }
+.flag.plain { color: var(--muted); }
+.growth-read .step { padding: 0.35rem 0; }
+.growth-read .step.total .expr, .growth-read .step.total .val { color: var(--ink); font-weight: 650; }
+.growth-read .growth-years { margin: 0.8rem 0 0.4rem; font-size: 0.88rem; font-weight: 600; }
+.growth-read .meta { border-top: 0; padding-top: 0; margin-top: 0; }
