@@ -46,6 +46,10 @@
       taxGrowth: growth,
       insuranceYear: Math.max(0, finite(src.insuranceYear, 0)),
       maintenanceRate: clamp(finite(src.maintenanceRate, 0), 0, 0.2),
+      // A roof costs what it costs. Cheap homes need more than a share of their price.
+      maintenanceMin: Math.max(0, finite(src.maintenanceMin, 0)),
+      // How much faster than inflation the insurance bill grows.
+      insuranceGrowth: clamp(finite(src.insuranceGrowth, 0), -0.1, 0.2),
       hoaMonth: Math.max(0, finite(src.hoaMonth, 0)),
       pmiRate: clamp(finite(src.pmiRate, 0), 0, 0.05),
       closingCostRate: clamp(finite(src.closingCostRate, 0), 0, 0.2),
@@ -79,6 +83,10 @@
   function monthlyFromAnnual(annual) {
     if (annual <= -0.999) return -0.999;
     return Math.pow(1 + annual, 1 / 12) - 1;
+  }
+
+  function upkeep(spec) {
+    return spec.price > 0 ? Math.max(spec.price * spec.maintenanceRate, spec.maintenanceMin) : 0;
   }
 
   function passiveAllowance(income) {
@@ -226,8 +234,8 @@
         vacancy: rent - collected,
         management: collected * spec.managementRate,
         propertyTax: annualPropertyTax(year) / 12,
-        insurance: spec.insuranceYear * growth / 12,
-        maintenance: price * spec.maintenanceRate * growth / 12,
+        insurance: spec.insuranceYear * growth * Math.pow(1 + spec.insuranceGrowth, year) / 12,
+        maintenance: upkeep(spec) * growth / 12,
         hoa: spec.hoaMonth * growth
       };
     }
@@ -537,6 +545,7 @@
     yearPosition: yearPosition,
     ordinaryOnExtra: ordinaryOnExtra,
     monthlyFromAnnual: monthlyFromAnnual,
+    upkeep: upkeep,
     metrics: metrics,
     returns: returns,
     breakEvenRate: breakEvenRate

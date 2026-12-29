@@ -4,7 +4,9 @@ A fixed-rate home loan payment and a month-by-month rent-versus-buy comparison, 
 
 The Retire tab carries a balance from a chosen age to a chosen end. Each year is a real S&P 500 year, redrawn in stretches, and the lines are the balances 9 in 10 and 3 in 4 of those markets beat. The median is left out: spending it supports runs out in half of markets. The top card holds that spending fixed and says how much to save this year to last in 9 of 10 markets (or 3 of 4, or half), then shows each later year's amount, rechecked from the balance you would have, if markets are typical (bars) or below average (dashed). The balance chart sits in a drop-down below it. The spending knob is what you keep after federal and California tax. The headline number is the spend that lasted in 9 out of 10 of those markets. The math is in `js/retirement-model.js`.
 
-The Rent it out tab races two people with the same starting cash and the same monthly savings. One buys stocks. The other buys rentals and can borrow against the equity in them to buy more. It runs 300 simulated markets and says how often the rentals win, how the homes, debt, and leverage build, what more homes does to the range, and what each landlord advantage is worth. Passive is full price, typical rent, and a paid manager; Operator buys under market, renovates, and self-manages, with the hours counted as pay. Stocks on a broker's loan, with margin calls, run alongside. One home's cash flow, cap rate, and price map are below. The race is in `js/rental-race.js` and the single home in `js/rental-model.js`.
+The Live in it tab says how often buying beats renting, by how long you stay, the range of outcomes on each side, which one Kelly's rule picks, and the rent, price, and loan rate where the answer flips. The odds come from lognormal distributions, not simulation (`js/odds.js`). `test/odds.test.js` checks them against full simulated markets: the odds agree within about 2 in 100, about 500 times faster.
+
+The Rent it out tab asks how much of your money belongs in rentals instead of stocks. It tries bet sizes (property per dollar of net worth), down payments, and ways of paying for the next home, and picks the smallest bet within 2% of the best average log wealth, the Kelly bet. Then it draws the path that follows, what has to be true for rentals to win, what each thing going wrong does, and where an edge comes from. Passive is full price, typical rent, and a paid manager; Operator buys under market, renovates, and self-manages, with the hours charged at the pay you set. It simulates 300 markets, in mirrored pairs to cut the noise, because buying and forced sales depend on the path: a lognormal fit missed by up to 10% on the largest bets. The simulation is in `js/rental-race.js` and the single home in `js/rental-model.js`.
 
 Live site: [https://rhianc.github.io/finance-calculator/](https://rhianc.github.io/finance-calculator/)
 
@@ -20,6 +22,7 @@ The calculation lives in `js/model.js`. Check it with JavaScriptCore:
 
 ```bash
 jsc test/model.test.js
+jsc test/odds.test.js
 jsc -m test/retirement.test.mjs
 ```
 

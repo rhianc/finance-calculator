@@ -802,3 +802,7 @@ tr.here td { font-weight: 650; }
   .race-box { height: 240px; }
   #ways-body td, #year-body td, #scale-body td, #edge-body td { font-size: 0.85rem; padding-left: 0.3rem; }
 }
+
+tbody.stale { opacity: 0.45; }
+#kelly-steps { margin: 0.6rem 0 0.8rem; }
+@media (max-width: 640px) { #kelly-body td, #true-body td, #bite-body td { font-size: 0.85rem; padding-left: 0.3rem; } }

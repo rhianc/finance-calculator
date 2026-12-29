@@ -204,8 +204,13 @@
     };
   }
 
+  // `raw.path` replaces the steady growth rates with one simulated market: growth factors for each year
+  // of { home, rent, stock }. The odds are checked against it in the tests.
   function project(raw) {
     var input = normalize(raw);
+    var path = raw && raw.path;
+    var homeLevel = 1;
+    var rentLevel = 1;
     var nLoan = Math.round(input.years * 12);
     var nHor = Math.round(input.horizonYears * 12);
     var price = input.price;
@@ -307,6 +312,16 @@
       }
 
       var startBalance = balance;
+      var yearAt = Math.floor(m / 12);
+      if (path && m % 12 === 0) {
+        if (m > 0) {
+          homeLevel *= path.home[yearAt - 1];
+          rentLevel *= path.rent[yearAt - 1];
+        }
+        homeMonthly = Math.pow(path.home[yearAt], 1 / 12) - 1;
+      }
+      if (path && path.monthly) stockMonthly = path.monthly[m] - 1;
+      else if (path && m % 12 === 0) stockMonthly = Math.pow(path.stock[yearAt], 1 / 12) - 1;
       home *= 1 + homeMonthly;
 
       var interest = 0;
@@ -328,7 +343,11 @@
         if (balance < 0.005) balance = 0;
       }
 
-      var costs = monthCosts(input, Math.floor(m / 12));
+      var costs = monthCosts(input, yearAt);
+      if (path) {
+        costs.rent = input.rentMonth * rentLevel;
+        if (input.taxGrowth === 'market') costs.propertyTax = price * homeLevel * input.propertyTaxRate / 12;
+      }
       var pmi = 0;
       // Homeowners Protection Act: cancellation is based on the original value, not appreciation.
       if (loan0 > 0 && startBalance > price * 0.8 + 1e-6 && m < nLoan) {

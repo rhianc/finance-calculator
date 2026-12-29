@@ -12,7 +12,23 @@
   // luck about 60% of the variance after one year and small after ten, the pattern in Giacoletti (Review of
   // Financial Studies, 2021).
   // Rent drift, vacancy, and repair sizes are assumptions; they average to the page's own rates.
-  var RISK = { stock: 1, common: 0.072, carry: 0.35, stockLink: 0.4, metro: 0.046, house: 0.10, rent: 0.015 };
+  // Losing your job: 3% of years, 12% in a year when stocks fall 15% or homes fall 5%. Six months with no
+  // savings going in and living costs coming out, on both sides of the race. An assumption.
+  // Eviction: 3% of homes a year, four months of rent and $5,000 (published estimates run $3,500 to $10,000
+  // in all). The rate is an assumption.
+  // Lenders stop making new loans in the year after homes fall 5% nationally, as they did after 2007.
+  var RISK = { stock: 1, common: 0.072, carry: 0.35, stockLink: 0.4, metro: 0.046, house: 0.10, rent: 0.015,
+    layoff: 0.03, layoffBad: 0.12, evict: 0.03,
+    // Nobody knows the true long-run averages. Each market draws its own: stocks 1.5 points a year either
+    // side of the forecast (one standard deviation), homes and rents 0.75. An assumption. Without it, sizing
+    // a bet for growth treats a guess as a fact and bets too much.
+    unsureStock: 0.015, unsureHome: 0.0075 };
+  var MONTHS_OUT = 6;
+  var EVICT_RENT = 4;
+  var EVICT_COST = 5000;
+  // A 2008-style run: national home prices from January 2007 (Case-Shiller) and the S&P 500 from 2008.
+  var CRASH_HOMES = [-0.064, -0.127, -0.029, -0.041, -0.035];
+  var CRASH_STOCKS = [-0.37, 0.265, 0.151, 0.021, 0.16];
   var TURNOVER = 1 / 3;    // Chance a tenant leaves in a year; vacancy lands on those years.
   var BIG_REPAIR = 0.1;    // Chance of a big repair in a year; half of maintenance is spent on those.
   var RENT_COUNTED = 0.75; // Lenders count three quarters of the rent.
@@ -54,13 +70,24 @@
       marginFloor: Math.max(0.25, Math.min(0.5, num(o.marginFloor, 0.30))),
       sims: Math.max(1, Math.round(num(o.sims, 300))),
       seed: num(o.seed, 7),
+      mirror: o.mirror !== false,
+      livingMonth: Math.max(0, num(o.livingMonth, 7000)),
+      // The most property to hold per dollar of net worth. This is the bet size.
+      exposure: o.exposure == null ? Infinity : Math.max(0, num(o.exposure, Infinity)),
+      shelterMonth: Math.max(0, num(o.shelterMonth, 0)),
+      // One thing going wrong on purpose: { crash, layoff, insurance, tenant, bill } name the year it hits.
+      shock: o.shock || {},
       risk: o.risk || RISK
     };
   }
 
   // One market: stocks by the month, each metro's home prices and rents by the year.
   function market(spec, set, sim, years) {
-    var rand = rng(set.seed * 7919 + sim * 104729);
+    // Markets come in mirrored pairs: every surprise in one is flipped in the other. That cancels most of
+    // the luck of the draw, so 300 markets settle the averages about as well as thousands would.
+    var pair = set.mirror ? sim >> 1 : sim;
+    var side = set.mirror && sim % 2 ? -1 : 1;
+    var rand = rng(set.seed * 7919 + pair * 104729);
     var risk = set.risk;
     var typical = (1 + spec.stockReturn) * Math.exp(-spec.stockVol * spec.stockVol / 2) - 1 - spec.investmentDrag;
     var drift = Math.log(1 + typical) / 12;
@@ -80,26 +107,84 @@
     }
     var push = Math.sqrt(1 - risk.carry * risk.carry) * risk.common;
     var shared = 0;
+    var off = new Float64Array(years);
+    var frozen = new Uint8Array(years + 1);
+    var luck = rng(set.seed * 4241 + pair * 86028121);
+    var trend = Math.log(1 + spec.homeAppreciation);
+    var rentTrend = Math.log(1 + spec.rentGrowth);
+    var tilt = num(risk.unsureHome, 0) * side * normal(luck);
+    drift += num(risk.unsureStock, 0) * side * normal(luck) / 12;
+    var crash = set.shock.crash;
     for (var y = 0; y < years; y++) {
       var sum = 0;
       var grow = 0;
       for (var m = 0; m < 12; m++) {
-        var z = normal(rand);
+        var z = side * normal(rand);
         sum += z;
         months[y * 12 + m] = Math.exp(drift + step * z);
         grow += drift + step * z;
       }
       stock[y] = Math.exp(grow);
-      var link = risk.stockLink * sum / Math.sqrt(12) + Math.sqrt(1 - risk.stockLink * risk.stockLink) * normal(rand);
+      var link = risk.stockLink * sum / Math.sqrt(12) + Math.sqrt(1 - risk.stockLink * risk.stockLink) * side * normal(rand);
       shared = risk.carry * shared + push * link;
+      var into = crash == null ? -1 : y - crash;
+      var hit = into >= 0 && into < CRASH_HOMES.length;
+      if (hit) {
+        shared = Math.log(1 + CRASH_HOMES[into]) - trend;
+        stock[y] = 1 + CRASH_STOCKS[into];
+        for (m = 0; m < 12; m++) months[y * 12 + m] = Math.pow(stock[y], 1 / 12);
+      }
+      if ((risk.common > 0 || hit) && shared + trend < -0.05) frozen[y + 1] = 1;
+      if (hit && into < 4) frozen[y] = 1;
+      var draw = luck();
+      var bad = stock[y] < 0.85 || shared + trend < -0.05;
+      if (draw < (bad ? num(risk.layoffBad, 0) : num(risk.layoff, 0))) off[y] = MONTHS_OUT;
+      if (into === 1) off[y] = 12;
+      if (set.shock.layoff === y) off[y] = 12;
       for (k = 0; k < set.metros; k++) {
-        level[k] += shared + risk.metro * normal(rand);
-        rentLevel[k] += risk.rent * normal(rand);
-        price[k][y + 1] = Math.pow(1 + spec.homeAppreciation, y + 1) * Math.exp(level[k]);
-        rent[k][y + 1] = Math.pow(1 + spec.rentGrowth, y + 1) * Math.exp(rentLevel[k]);
+        level[k] += shared + risk.metro * side * normal(rand);
+        rentLevel[k] += risk.rent * side * normal(rand) - (hit && into < 3 ? rentTrend : 0);
+        price[k][y + 1] = Math.exp((trend + tilt) * (y + 1) + level[k]);
+        rent[k][y + 1] = Math.exp((rentTrend + tilt) * (y + 1) + rentLevel[k]);
       }
     }
-    return { months: months, stock: stock, price: price, rent: rent };
+    return { months: months, stock: stock, price: price, rent: rent, off: off, frozen: frozen };
+  }
+
+  // A stock account, taxed as it is sold, with an optional tax-free one (Roth or 401(k)) beside it.
+  function account(spec, set) {
+    var RM = root.RentalModel;
+    var a = { v: set.startCash, basis: set.startCash, safe: 0 };
+    a.spend = function (amount, y) {
+      var ix = Math.pow(1 + spec.inflation, y);
+      var share = a.v > 0 ? Math.max(0, 1 - a.basis / a.v) : 0;
+      var total = amount + RM.gainTax(spec, Math.min(amount, Math.max(0, a.v)) * share, spec.income * ix, true, ix);
+      a.basis = a.v > 0 ? a.basis * Math.max(0, 1 - total / a.v) : 0;
+      a.v -= total;
+    };
+    a.year = function (flow, r, y, shelter) {
+      a.v = a.v >= 0 ? a.v * r : a.v * 1.1;
+      a.safe *= r * (1 + spec.investmentDrag);
+      if (flow >= 0) {
+        var kept = shelter ? Math.min(flow, set.shelterMonth * 12 * Math.pow(1 + spec.inflation, y)) : 0;
+        a.safe += kept * Math.sqrt(r);
+        a.v += (flow - kept) * Math.sqrt(r);
+        a.basis += flow - kept;
+      } else if (a.v > 0) a.spend(-flow, y);
+      else a.v += flow;
+      if (a.v < 0 && a.safe > 0) {
+        var pull = Math.min(a.safe, -a.v);
+        a.safe -= pull;
+        a.v += pull;
+      }
+      if (a.v <= 0) a.basis = 0;
+    };
+    return a;
+  }
+
+  // What goes in this year: savings while working, living costs while not. The same on both sides.
+  function savings(set, mkt, y, ix) {
+    return (set.saveMonth * (12 - mkt.off[y]) - set.livingMonth * mkt.off[y]) * ix;
   }
 
   // Growing a rental portfolio through one market. plan: 'one' buys a single home, 'save' buys another
@@ -108,11 +193,10 @@
     var RM = root.RentalModel;
     var cap = plan === 'one' ? 1 : set.maxHomes;
     var homes = [];
-    var side = set.startCash;       // Idle money sits in the same stocks.
-    var sideBasis = side;
+    var acct = account(spec, set);   // Idle money sits in the same stocks.
+    var worst = 0;
     var suspended = 0;
     var bought = 0;
-    var labor = [];
     var out = [];
     var forced = false;
     var under = false;
@@ -120,6 +204,10 @@
     var rateNow = spec.annualRate;
     var infl = 1 + spec.inflation;
     var keep = spec.exit === 'keep';
+
+    function insurance(y) {
+      return spec.insuranceYear * Math.pow(1 + spec.insuranceGrowth, y) * (set.shock.insurance != null && y >= set.shock.insurance ? 2 : 1);
+    }
 
     function perk(n) { return Math.min(1, Math.max(0, n - 1) / 19); }
 
@@ -137,7 +225,7 @@
     }
 
     function monthlyBill(h, y, payment) {
-      return payment + taxBill(h, y) / 12 + (spec.insuranceYear / 12 + spec.hoaMonth) * Math.pow(infl, y);
+      return payment + taxBill(h, y) / 12 + (insurance(y) / 12 + spec.hoaMonth) * Math.pow(infl, y);
     }
 
     function quote(y) {
@@ -171,7 +259,7 @@
         var bill = monthlyBill(h, y, pay);
         var rent = rentOf(h, y);
         gap += bill - RENT_COUNTED * rent;
-        spare += rent * (1 - spec.vacancyRate) * (1 - feeAt(all.length)) - bill - spec.price * upkeepAt(all.length) * Math.pow(infl, y) / 12;
+        spare += rent * (1 - spec.vacancyRate) * (1 - feeAt(all.length)) - bill - upkeepAt(all.length) * Math.pow(infl, y) / 12;
       }
       // You would not sign for a house your savings cannot carry.
       if (spare < 0) return false;
@@ -181,7 +269,7 @@
 
     function feeAt(n) { return Math.max(0, spec.managementRate - Math.min(spec.managementRate, set.scaleManagement) * perk(n)); }
 
-    function upkeepAt(n) { return spec.maintenanceRate * (1 - set.scaleRepairs * perk(n)); }
+    function upkeepAt(n) { return RM.upkeep(spec) * (1 - set.scaleRepairs * perk(n)); }
 
     function reserve(y, next) {
       var need = monthlyBill(next, y, next.payment);
@@ -189,21 +277,27 @@
       return need * set.reserveMonths;
     }
 
-    function spend(amount, y) {
-      var share = side > 0 ? Math.max(0, 1 - sideBasis / side) : 0;
-      var tax = RM.gainTax(spec, amount * share, spec.income * Math.pow(infl, y), true, Math.pow(infl, y));
-      var total = amount + tax;
-      sideBasis = side > 0 ? sideBasis * Math.max(0, 1 - total / side) : 0;
-      side -= total;
-    }
-
     function afterTaxCash() {
-      return side - 0.3 * Math.max(0, side - sideBasis);
+      return acct.v - 0.3 * Math.max(0, acct.v - acct.basis);
     }
 
     function buy(y) {
       if (homes.length >= cap || (plan === 'one' && bought > 0) || !(spec.price > 0)) return false;
+      if (mkt.off[y]) return false;
       var next = quote(y);
+      if (mkt.frozen[y] && next.loan0 > 0) return false;
+      if (set.exposure < Infinity) {
+        // Size the bet: what you would hold against what you would be worth just after buying.
+        var fresh = next.full * mkt.price[next.metro][y];
+        var hold = fresh;
+        var worthNow = acct.v + acct.safe + fresh - next.loan0 - next.cash;
+        for (var e = 0; e < homes.length; e++) {
+          var v = valueOf(homes[e], y) * homes[e].luck;
+          hold += v;
+          worthNow += v - homes[e].balance;
+        }
+        if (hold > set.exposure * worthNow) return false;
+      }
       var short = next.cash + reserve(y, next) - afterTaxCash();
       if (short > 0) {
         if (plan !== 'equity' || !homes.length || !set.equityLtv) return false;
@@ -230,11 +324,11 @@
           h.rate = refis[i].rate;
           h.payment = refis[i].payment;
           h.loanYear = y;
-          side += refis[i].net;
-          sideBasis += refis[i].net;
+          acct.v += refis[i].net;
+          acct.basis += refis[i].net;
         });
       } else if (!qualifies(next, y, null)) return false;
-      spend(next.cash, y);
+      acct.spend(next.cash, y);
       next.rand = rng(set.seed * 31 + sim * 15485863 + bought * 32452843);
       var s = set.risk.house;
       next.luck = Math.exp(s * normal(next.rand) - s * s / 2);
@@ -266,10 +360,10 @@
       var debt = 0;
       homes.forEach(function (h) { worth += valueOf(h, y) * h.luck; debt += h.balance; });
       var net;
-      if (keep) net = worth - debt + side;
+      if (keep) net = worth - debt + acct.v + acct.safe;
       else {
         var s = settle(y, homes, 1);
-        net = s.cash + side - RM.gainTax(spec, side - sideBasis, s.base, y > 1, s.ix);
+        net = s.cash + acct.v + acct.safe - RM.gainTax(spec, acct.v - acct.basis, s.base, y > 1, s.ix);
       }
       var d = Math.pow(infl, y);
       return { net: net / d, homes: homes.length, worth: worth / d, debt: debt / d };
@@ -282,7 +376,7 @@
         homes.forEach(function (h, i) {
           var rate = rateFor(i);
           if (!(h.balance > 0) || rate >= h.rate) return;
-          spend(h.balance * spec.closingCostRate, y);
+          acct.spend(h.balance * spec.closingCostRate, y);
           h.rate = rate;
           h.payment = RM.mortgagePayment(h.balance, rate, spec.years);
           h.loanYear = y;
@@ -293,7 +387,7 @@
       if (n > peak) peak = n;
       var ix = Math.pow(infl, y);
       var fee = feeAt(n);
-      var upkeep = spec.price * upkeepAt(n) * ix;
+      var upkeep = upkeepAt(n) * ix;
       var cash = 0;
       var profit = 0;
       for (var i = 0; i < n; i++) {
@@ -304,8 +398,11 @@
         var empty = moved ? gap : 0;
         var fix = 0.5 + (rand() < BIG_REPAIR ? 0.5 / BIG_REPAIR : 0);
         if (!(set.risk.house > 0)) { empty = spec.vacancyRate; fix = 1; }
-        var collected = rentOf(h, y) * 12 * (1 - Math.min(1, empty));
-        var costs = collected * fee + taxBill(h, y) + (spec.insuranceYear + spec.hoaMonth * 12) * ix + upkeep * fix;
+        var unpaid = rand() < num(set.risk.evict, 0) ? EVICT_RENT / 12 : 0;
+        var mess = unpaid ? EVICT_COST * ix : 0;
+        if (i === 0 && set.shock.tenant === y) { unpaid = 0.75; mess = 15000 * ix; }
+        var collected = rentOf(h, y) * 12 * (1 - Math.min(1, empty + unpaid));
+        var costs = mess + collected * fee + taxBill(h, y) + (insurance(y) + spec.hoaMonth * 12) * ix + upkeep * fix;
         var interest = 0;
         var paidDown = 0;
         if (h.balance > 0) {
@@ -323,19 +420,20 @@
         cash += collected - costs - interest - paidDown;
         profit += collected - costs - interest - dep;
       }
+      // Not insured, and not something a rental can deduct with confidence.
+      if (n && set.shock.bill === y) cash -= 100000 * ix;
       var pos = RM.yearPosition(spec, profit, suspended, ix);
       suspended = pos.suspended;
       cash -= RM.ordinaryOnExtra(spec, pos.recognized, ix);
-      labor.push(n * spec.hoursMonth * spec.hourValue * 12 * ix);
+      // Your hours are a cost. The stock investor keeps them, or sells them for the same pay.
+      cash -= n * spec.hoursMonth * spec.hourValue * 12 * ix;
 
       var r = mkt.stock[y];
-      var flow = cash + set.saveMonth * 12 * ix;
+      if (-cash / ix > worst) worst = -cash / ix;
+      var flow = cash + savings(set, mkt, y, ix);
       // Shortfalls come out of the stocks first, then out of the houses.
-      side = side >= 0 ? side * r : side * 1.1;
-      if (flow >= 0) { side += flow * Math.sqrt(r); sideBasis += flow; }
-      else if (side > 0) spend(-flow, y);
-      else side += flow;
-      while (side < 0 && homes.length) {
+      acct.year(flow, r, y, homes.length >= cap);
+      while (acct.v < 0 && homes.length) {
         forced = true;
         var best = 0;
         var most = -Infinity;
@@ -344,25 +442,25 @@
           if (eq > most) { most = eq; best = q; }
         }
         var gone = homes.splice(best, 1);
-        side += settle(y + 1, gone, 1 / (homes.length + 1)).cash;
+        acct.v += settle(y + 1, gone, 1 / (homes.length + 1)).cash;
         suspended *= homes.length / (homes.length + 1);
-        sideBasis = Math.max(0, side);
+        acct.basis = Math.max(0, acct.v);
       }
-      if (side <= 0) sideBasis = 0;
       var worth = 0;
       var debt = 0;
       homes.forEach(function (x) { worth += valueOf(x, y + 1) * x.luck; debt += x.balance; });
       if (debt > worth) under = true;
       if (everyYear || y === years - 1) out.push(record(y + 1));
     }
-    return { path: out, forced: forced, under: under, peak: peak, labor: labor };
+    return { path: out, forced: forced, under: under, peak: peak, worst: worst };
   }
 
   // The same cash in stocks. `borrow` keeps it at two dollars of stock per dollar of your own, the most a
   // broker lends at purchase, borrowing more as it grows. Below the floor the broker sells.
-  function investor(spec, set, mkt, years, labor, borrow, everyYear) {
+  function investor(spec, set, mkt, years, borrow, everyYear) {
     var RM = root.RentalModel;
     var infl = 1 + spec.inflation;
+    var acct = account(spec, set);
     var stock = set.startCash;
     var basis = stock;
     var debt = 0;
@@ -370,7 +468,7 @@
     var out = everyYear ? [set.startCash] : [];
     for (var y = 0; y < years; y++) {
       var ix = Math.pow(infl, y);
-      var add = (set.saveMonth * 12 * ix + (labor ? labor[y] : 0));
+      var add = savings(set, mkt, y, ix);
       if (borrow) {
         for (var m = 0; m < 12; m++) {
           var own = stock - debt;
@@ -381,7 +479,7 @@
             debt += more;
           }
           stock = stock * mkt.months[y * 12 + m] + add / 12;
-          basis += add / 12;
+          basis = Math.max(0, basis + add / 12);
           debt *= 1 + set.marginRate / 12;
           own = stock - debt;
           if (debt > 0 && own < set.marginFloor * stock) {
@@ -393,12 +491,13 @@
           }
         }
       } else {
-        stock = stock * mkt.stock[y] + add * Math.sqrt(mkt.stock[y]);
-        basis += add;
+        acct.year(add, mkt.stock[y], y, true);
+        stock = acct.v;
+        basis = acct.basis;
       }
       if (everyYear || y === years - 1) {
         var tax = spec.exit === 'keep' ? 0 : RM.gainTax(spec, stock - basis, spec.income * ix, y > 0, ix);
-        out.push((stock - debt - tax) / Math.pow(infl, y + 1));
+        out.push((stock + (borrow ? 0 : acct.safe) - debt - tax) / Math.pow(infl, y + 1));
       }
     }
     return { path: out, called: called };
@@ -414,6 +513,16 @@
   function spread(list) {
     var s = Float64Array.from(list).sort();
     return { low: quantile(s, 0.1), mid: quantile(s, 0.5), high: quantile(s, 0.9) };
+  }
+
+  // Kelly's measure: the average of log wealth, turned back into dollars. Betting to make this as large as
+  // possible grows wealth fastest over the long run, and one ruinous outcome costs it more than one great
+  // outcome adds. Bankruptcy does not take everything, so wealth is floored at a year of living costs.
+  function growthValue(list, set) {
+    var floor = Math.max(1000, set.livingMonth * 12);
+    var sum = 0;
+    for (var i = 0; i < list.length; i++) sum += Math.log(Math.max(floor, list[i]));
+    return Math.exp(sum / list.length);
   }
 
   // Runs one plan against stocks through every market. Year by year when `everyYear`.
@@ -432,15 +541,17 @@
       parts.homes.push([]); parts.worth.push([]); parts.debt.push([]);
     }
     var margin = [];
+    var worst = [];
     var marginAhead = 0;
     var count = { forced: 0, under: 0, called: 0, never: 0 };
     for (var sim = 0; sim < set.sims; sim++) {
       var mkt = market(spec, set, sim, years);
       var land = landlord(spec, set, mkt, plan, sim, years, everyYear);
-      var inv = investor(spec, set, mkt, years, land.labor, false, everyYear);
+      var inv = investor(spec, set, mkt, years, false, everyYear);
       if (land.forced) count.forced += 1;
       if (land.under) count.under += 1;
       if (!land.peak) count.never += 1;
+      worst.push(land.worst);
       for (c = 0; c < cols; c++) {
         var p = land.path[c];
         home[c].push(p.net);
@@ -451,7 +562,7 @@
         parts.debt[c].push(p.debt);
       }
       if (everyYear) {
-        var lev = investor(spec, set, mkt, years, land.labor, true, false);
+        var lev = investor(spec, set, mkt, years, true, false);
         margin.push(lev.path[0]);
         if (lev.called) count.called += 1;
         if (lev.path[0] > inv.path[cols - 1]) marginAhead += 1;
@@ -476,9 +587,40 @@
       forced: count.forced / set.sims,
       under: count.under / set.sims,
       never: count.never / set.sims,
-      margin: everyYear ? { end: spread(margin), ahead: marginAhead / set.sims, called: count.called / set.sims } : null
+      worst: spread(worst),
+      value: growthValue(home[cols - 1], set),
+      stockValue: growthValue(stock[cols - 1], set),
+      margin: everyYear ? { end: spread(margin), value: growthValue(margin, set), ahead: marginAhead / set.sims, called: count.called / set.sims } : null
     };
   }
 
-  root.RentalRace = { run: run, settings: settings, market: market, landlord: landlord, investor: investor, RISK: RISK };
+  // One run with a given bet size and financing. `down` is the share of the price put down.
+  function bet(input, raw, choice, everyYear) {
+    var paid = num(input.price, 0) * (1 - num(input.discount, 0));
+    var spec = choice.down == null ? input : Object.assign({}, input, { downPayment: paid * choice.down });
+    return run(spec, Object.assign({}, raw, { exposure: choice.exposure }), choice.plan, everyYear);
+  }
+
+  // The list of bets to try, and the pick among their results: the smallest bet within 2% of the best,
+  // since the top of the curve is flat and the smaller bet gets there with less to lose.
+  function choices(sizes, downs, plans) {
+    var list = [];
+    sizes.forEach(function (size) {
+      downs.forEach(function (down) {
+        plans.forEach(function (plan) { list.push({ exposure: size, down: down, plan: plan }); });
+      });
+    });
+    return list;
+  }
+
+  function pick(tried, stockValue) {
+    var best = stockValue;
+    tried.forEach(function (t) { if (t.run.value > best) best = t.run.value; });
+    if (stockValue >= best * 0.98) return null;
+    var ok = tried.filter(function (t) { return t.run.value >= best * 0.98; });
+    ok.sort(function (a, b) { return a.choice.exposure - b.choice.exposure || b.run.value - a.run.value; });
+    return ok[0];
+  }
+
+  root.RentalRace = { bet: bet, choices: choices, pick: pick, growthValue: growthValue, run: run, settings: settings, market: market, landlord: landlord, investor: investor, RISK: RISK };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

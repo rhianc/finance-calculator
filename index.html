@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0e0e0c" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <title>Buy or rent?</title>
-<link rel="stylesheet" href="css/styles.css?v=39">
+<link rel="stylesheet" href="css/styles.css?v=40">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -17,9 +17,9 @@
 <body>
 <header class="wrap">
   <nav class="pages" aria-label="Which comparison">
-    <a href="index.html?v=16" aria-current="page">Live in it</a>
-    <a href="rental.html?v=16">Rent it out</a>
-    <a href="retirement.html?v=16">Retire</a>
+    <a href="index.html?v=17" aria-current="page">Live in it</a>
+    <a href="rental.html?v=17">Rent it out</a>
+    <a href="retirement.html?v=17">Retire</a>
   </nav>
   <p class="eyebrow">Primary residence</p>
   <h1>Buy or rent?</h1>
@@ -34,6 +34,9 @@
   </section>
 
   <section class="card" aria-label="What you can move">
+    <div class="surplus" id="stat-odds" aria-live="polite"></div>
+    <p class="fine" id="stat-odds-line"></p>
+    <p class="fine" id="stat-rent" hidden></p>
     <div class="sliders">
       <div class="slider">
         <div class="slider-row">
@@ -292,6 +295,36 @@
   </section>
   </div>
 
+  <section class="card" aria-labelledby="odds-heading">
+    <h2 id="odds-heading">The odds</h2>
+    <p class="section-lead">How often buying leaves you with more, by how long you stay. Stocks, home prices, and rents all vary, and the forecasts can be wrong.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">You stay</th><th scope="col">Buying wins</th><th scope="col">Kelly says</th><th scope="col">Buy, 8 in 10 land in</th><th scope="col">Rent, 8 in 10 land in</th></tr></thead>
+        <tbody id="odds-body"></tbody>
+        <caption>Net worth from this choice, in today's dollars after tax. Kelly compares average log wealth, so a ruinous outcome counts for more than a great one.</caption>
+      </table>
+    </div>
+
+    <h3>What has to be true</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">If only this changed</th><th scope="col">Now</th><th scope="col">Kelly says buy at</th></tr></thead>
+        <tbody id="tip-body"></tbody>
+      </table>
+    </div>
+
+    <h3>What could bite you</h3>
+    <ul class="left-out">
+      <li>Moving early. A job, a divorce, or a baby can cut the stay short, and the first years are where buying loses. Judge by the shortest stay you can picture, not the longest.</li>
+      <li>Losing your income. A missed mortgage can force a sale at a bad time, often when prices are down. Keep six months of costs outside the down payment. A renter can move somewhere cheaper.</li>
+      <li>Renting without investing. The renter's side only works if the difference is invested every month, through crashes. If you would spend it, buying is ahead by more than this shows.</li>
+      <li>A roof, a foundation, or a special assessment. Maintenance here is a steady share of the price, but it comes in lumps.</li>
+      <li>One house, one town. Your home, your job, and your savings can all fall together.</li>
+      <li>Insurance that jumps or is cancelled, and a flood or quake that a standard policy leaves out.</li>
+    </ul>
+  </section>
+
   <section class="card" aria-labelledby="pay-heading">
     <h2 id="pay-heading">This month</h2>
     <p class="big" id="res-total">—</p>
@@ -319,7 +352,7 @@
 
   <section class="card" aria-labelledby="path-heading">
     <h2 id="path-heading">This home</h2>
-    <p class="section-lead">Who is ahead if you sold, in today's dollars.</p>
+    <p class="section-lead">Net worth if you sold, in today's dollars. Lines are typical, and 8 in 10 markets land in the shading.</p>
     <div class="chart-box tall">
       <canvas id="wealthChart" aria-label="Buy versus rent net worth in today's dollars"></canvas>
     </div>
@@ -334,7 +367,7 @@
       </div>
     </div>
     <p class="hint" id="uc-note"></p>
-    <p class="hint">The lines are one typical path, not a range. Three things they leave out. At 20% down you hold five dollars of one house for every dollar of equity, so a 10% fall in price takes half of it. A fixed mortgage is also an option: refinance if rates fall, keep the cheap loan if they rise. And owning fixes your housing cost, while the renter's account rides the stock market, so owning can be worth it even when the user cost is above the rent yield.</p>
+    <p class="hint">Three things to know. At 20% down you hold five dollars of one house for every dollar of equity, so a 10% fall in price takes half of it. A fixed mortgage is also an option: refinance if rates fall, keep the cheap loan if they rise. And owning fixes your housing cost, while the renter's account rides the stock market, so owning can be worth it even when the user cost is above the rent yield.</p>
   </section>
 
   <section class="card" aria-labelledby="math-heading">
@@ -389,6 +422,12 @@
     \]</div>
     <p>\(i\) is inflation. \(W^H\) is the buy line and \(W^R\) is the rent line, both in today's dollars. \(L_t\) is what's left after the loan, the sale, and tax on the gain.</p>
 
+    <h3>The odds</h3>
+    <p>No simulation is needed here. Stocks and home prices are lognormal, and an account fed by yearly deposits \(D_j\) is close to it, so each account is replaced by the lognormal with the same mean and variance (Fenton, 1960):</p>
+    <div class="math">\[ S_T = \sum_j D_j\, e^{X_j} \approx e^{m + sZ}, \qquad s^2 = \ln\frac{\mathrm{E}[S_T^2]}{\mathrm{E}[S_T]^2}, \qquad m = \ln \mathrm{E}[S_T] - \tfrac{1}{2}s^2 \]</div>
+    <p>The home and the stocks are then added up over every pairing of good and bad luck, with their correlation, the loan, the sale, and tax on each. Checked against 4,000 simulated markets for each of six very different homes at 3, 7, 15, and 30 years, the odds were within about 2 in 100, and typical outcomes within a few percent. The bad end is less exact: up to about 15% too gloomy for the home after 30 years.</p>
+    <p>National home prices move 7.2% a year with a 0.4 correlation to stocks, and a metro's own part 4.6%, from Case-Shiller, 1991 to 2026. One house adds 10% at resale, near what Giacoletti (2021) found. The long-run averages are uncertain too: 1.5 points a year for stocks and 0.75 for homes and rents, which is an assumption. Kelly's measure is \(e^{\mathrm{E}[\ln W]}\), with \(W\) never less than a year of rent.</p>
+
     <h3>User cost against rent</h3>
     <p>The same comparison in one line, from Poterba: what owning costs per dollar of house each year. \(s - d\) is what the money would earn in stocks, \(\rho\) the property tax rate, \(m\) maintenance, \(n\) insurance and HOA over the price, and \(T\) the comparison length.</p>
     <div class="math">\[ u = (s - d) + \rho + m + n - g + \frac{c_b + c_s}{T} \]</div>
@@ -434,7 +473,7 @@
       <li>Payroll taxes, and the federal-tax deduction in Alabama, Missouri, and Oregon.</li>
       <li>A partial home-sale exclusion, depreciation from a rental period, and improvements added to basis.</li>
       <li>Irregular repairs and special assessments.</li>
-      <li>The spread of outcomes. Each line is one typical path. The house is a single, leveraged asset, so its own spread is wider than an index's.</li>
+      <li>Losing your income, and a sale forced by it.</li>
       <li>Gain on stock deposits made in the last year, which is taxed as long-term along with the rest.</li>
     </ul>
     </details>
@@ -448,12 +487,15 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script src="js/taxes.js?v=11"></script>
-<script src="js/model.js?v=12"></script>
+<script src="js/model.js?v=13"></script>
 <script src="js/markets.js?v=17"></script>
+<script src="js/rental-model.js?v=18"></script>
+<script src="js/rental-race.js?v=2"></script>
+<script src="js/odds.js?v=1"></script>
 <script src="js/redfin.js?v=1"></script>
-<script src="js/charts.js?v=32"></script>
+<script src="js/charts.js?v=33"></script>
 <script src="js/knobs.js?v=2"></script>
-<script src="js/main.js?v=31"></script>
+<script src="js/main.js?v=32"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (!window.renderMathInElement) return;

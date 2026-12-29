@@ -479,6 +479,39 @@ var strict = RR.run(thin, { saveMonth: 8000, sims: 20, maxHomes: 10, lenderRoom:
 var loose = RR.run(thin, { saveMonth: 8000, sims: 20, maxHomes: 10, lenderRoom: 0.5, startCash: 150000 }, 'equity', false).end;
 check('a stricter lender means fewer homes', strict.homes < loose.homes);
 
+// Sizing the bet.
+var opDeal = Object.assign({}, raceBase, { price: 250000, discount: 0.1, downPayment: 45000, rentMonth: 2300, maintenanceMin: 4000, insuranceGrowth: 0.02 });
+var tried = RR.choices([0.5, 1, 2], [0.2, 0.5], ['save']).map(function (c) { return { choice: c, run: RR.bet(opDeal, { sims: 60, maxHomes: 20 }, c, false) }; });
+var chosen = RR.pick(tried, tried[0].run.stockValue);
+check('a good deal earns a bet', !!chosen);
+var topValue = Math.max.apply(null, tried.map(function (t) { return t.run.value; }));
+check('the pick is within 2% of the best tried', chosen.run.value >= 0.98 * topValue);
+check('no smaller bet was as good', tried.every(function (t) { return t.choice.exposure >= chosen.choice.exposure || t.run.value < 0.98 * topValue; }));
+var poor = RR.choices([0.5, 1], [0.2], ['save']).map(function (c) { return { choice: c, run: RR.bet(Object.assign({}, opDeal, { rentMonth: 900, discount: 0 }), { sims: 40 }, c, false) }; });
+check('a bad deal earns none', RR.pick(poor, poor[0].run.stockValue) === null);
+check('a bigger bet holds at least as many homes', tried[4].run.end.homes >= tried[0].run.end.homes);
+check('a bet too small for one home buys none', RR.bet(opDeal, { sims: 20, startCash: 100000, saveMonth: 0 }, { exposure: 0.01, down: 0.2, plan: 'save' }, false).never === 1);
+near('Kelly value of a sure thing is that thing', RR.growthValue([500000, 500000], RR.settings({})), 500000, 1e-6);
+check('Kelly value dislikes a spread', RR.growthValue([250000, 750000], RR.settings({})) < 500000);
+
+// Things going wrong.
+var calmDeal = RR.bet(opDeal, { sims: 60 }, chosen.choice, false);
+['bill', 'tenant', 'insurance'].forEach(function (kind) {
+  var shock = {}; shock[kind] = 1;
+  check('rentals are worth less after: ' + kind, RR.bet(opDeal, { sims: 60, shock: shock }, chosen.choice, false).value < calmDeal.value);
+});
+check('a crash and a year out of work forces more sales', RR.bet(opDeal, { sims: 60, shock: { crash: 2 } }, chosen.choice, false).forced >= calmDeal.forced);
+check('Roth or 401(k) room helps the stock side', RR.bet(opDeal, { sims: 40, shelterMonth: 1500 }, chosen.choice, false).stockValue > RR.bet(opDeal, { sims: 40 }, chosen.choice, false).stockValue);
+var floored = RM.normalize(Object.assign({}, opDeal, { maintenanceRate: 0.01 }));
+near('upkeep never goes under the floor', RM.upkeep(floored), 4000, 1e-6);
+
+// Mirrored markets: one market's surprises are the other's, flipped.
+var mSpec = RM.normalize(raceBase);
+var left = RR.market(mSpec, RR.settings({ risk: Object.assign({}, RR.RISK, { unsureStock: 0 }) }), 0, 1);
+var right = RR.market(mSpec, RR.settings({ risk: Object.assign({}, RR.RISK, { unsureStock: 0 }) }), 1, 1);
+var typicalYear = FinanceModel.typicalReturn(0.079, 0.19) - (raceBase.investmentDrag || 0);
+near('mirrored markets average to the typical path', (Math.log(left.stock[0]) + Math.log(right.stock[0])) / 2, Math.log(1 + typicalYear), 1e-9);
+
 if (failed) {
   print(failed + ' failed');
   quit(1);

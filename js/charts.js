@@ -124,16 +124,29 @@
     return sign + '$' + Math.round(abs).toLocaleString('en-US');
   }
 
-  function renderLines(canvas, points) {
+  // The typical outcome each year as a line, and the middle 8 in 10 outcomes shaded behind it.
+  function renderLines(canvas, rows) {
     if (!canvas || typeof Chart === 'undefined') return;
     chartTheme();
-    var house = points.map(function (point) { return { x: point.month / 12, y: point.houseReal }; });
-    var rent = points.map(function (point) { return { x: point.month / 12, y: point.rentReal }; });
-    var last = points.length ? points[points.length - 1].month / 12 : 0;
-    var scale = fitLineScale(points);
+    function series(side, key) { return rows.map(function (row) { return { x: row.year, y: row[side][key] }; }); }
+    function trio(side, label, color, tint, dash) {
+      return [
+        { label: label + ' high', edge: true, data: series(side, 'high'), borderWidth: 0, pointRadius: 0, pointHitRadius: 0, fill: '+1', backgroundColor: tint, order: 3 },
+        { label: label + ' low', edge: true, data: series(side, 'low'), borderWidth: 0, pointRadius: 0, pointHitRadius: 0, fill: false, order: 3 },
+        { label: label, side: side, data: series(side, 'mid'), borderColor: color, backgroundColor: color, borderWidth: 2, borderDash: dash, pointRadius: 0, tension: 0, fill: false, order: 1 }
+      ];
+    }
+    var datasets = trio('buy', 'Buy, if sold', HOUSE, HOUSE + '2b', [])
+      .concat(trio('rent', 'Rent and invest', RENT, RENT + '2b', [6, 4]));
+    var last = rows.length ? rows[rows.length - 1].year : 0;
+    var ends = [];
+    rows.forEach(function (row) {
+      ends.push({ houseReal: row.buy.low, rentReal: row.rent.low }, { houseReal: row.buy.high, rentReal: row.rent.high });
+    });
+    var scale = fitLineScale(ends);
     if (lineChart) {
-      lineChart.data.datasets[0].data = house;
-      lineChart.data.datasets[1].data = rent;
+      lineChart.data.datasets.forEach(function (set, k) { Object.assign(set, datasets[k]); });
+      lineChart.$rows = rows;
       lineChart.options.scales.x.max = last;
       lineChart.options.scales.y.min = scale.min;
       lineChart.options.scales.y.max = scale.max;
@@ -144,28 +157,7 @@
     lineChart = new Chart(canvas, {
       type: 'line',
       data: {
-        datasets: [
-          {
-            label: 'Buy, if sold',
-            data: house,
-            borderColor: HOUSE,
-            backgroundColor: 'rgba(31, 75, 130, 0.08)',
-            borderWidth: 2,
-            pointRadius: 0,
-            tension: 0,
-            fill: false
-          },
-          {
-            label: 'Rent and invest',
-            data: rent,
-            borderColor: RENT,
-            backgroundColor: 'rgba(166, 91, 43, 0.08)',
-            borderWidth: 2,
-            pointRadius: 0,
-            tension: 0,
-            fill: false
-          }
-        ]
+        datasets: datasets
       },
       options: {
         animation: false,
@@ -175,18 +167,24 @@
         plugins: {
           legend: {
             position: 'bottom',
-            labels: { boxWidth: 12, boxHeight: 12, font: { family: 'system-ui, sans-serif', size: 12 } }
+            labels: { boxWidth: 22, boxHeight: 2, font: { family: 'system-ui, sans-serif', size: 12 },
+              filter: function (item, data) { return !data.datasets[item.datasetIndex].edge; } }
           },
           tooltip: {
+            filter: function (item) { return !item.dataset.edge; },
             callbacks: {
               title: function (items) {
+                if (!items.length) return '';
                 var years = items[0].parsed.x;
                 return years.toFixed(1).replace(/\.0$/, '') + (years === 1 ? ' year' : ' years');
               },
               label: function (ctx) {
-                var value = ctx.parsed.y;
-                var sign = value < 0 ? '−' : '';
-                return ctx.dataset.label + ': ' + sign + '$' + Math.abs(Math.round(value)).toLocaleString('en-US');
+                var at = ctx.chart.$rows[ctx.dataIndex][ctx.dataset.side];
+                return ctx.dataset.label + ' ' + compactMoney(at.mid) + ' (' + compactMoney(at.low) + ' to ' + compactMoney(at.high) + ')';
+              },
+              footer: function (items) {
+                var row = items.length && items[0].chart.$rows[items[0].dataIndex];
+                return row && row.year ? 'Buying wins in ' + Math.round(row.ahead * 100) + ' of 100' : '';
               }
             }
           }
@@ -215,6 +213,7 @@
         }
       }
     });
+    lineChart.$rows = rows;
   }
 
   function renderScale(canvas) {
