@@ -1,13 +1,8 @@
-import { DEFAULTS, normalize, project, spendTax, contributionSplit, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan, compoundReal, socialSecurity } from "./retirement-model.js?v=25";
+import { DEFAULTS, normalize, project, spendTax, contributionSplit, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan, compoundReal, socialSecurity } from "./retirement-model.js?v=26";
 
 // Nothing is remembered between visits: every visit starts from the defaults (or a shared link's values).
 // Earlier versions saved the plan in the browser; that copy is cleared on load.
 const OLD_STORAGE = ["retire-plan-v2", "retire-plan-v1", "retire-plan"];
-
-const SCENES = [
-  { key: "bad", color: "--good" },
-  { key: "below", color: "--house" },
-];
 
 function answer(id, text, tone) {
   if (window.Page) window.Page.answer(id, text, tone);
@@ -28,32 +23,35 @@ function showStocks(res) {
 export function boot(root) {
   const $ = (id) => root.querySelector("#" + id);
   const chart = $("pathChart");
-  const startChart = $("startChart");
-  const fold = $("balance-fold");
+  const names = window.StateRetire.NAMES;
   let frame = 0;
   let lastPaths = null;
-  let lastStart = null;
+  let lastPlan = null;
   let hoverAge = null;
+  let saveHover = null;
   let conf = 0;
-  let unit = "$";
+  let matchSeen = false;
+  Object.keys(names).forEach((code) => {
+    $("state").add(new Option(names[code], code));
+    $("state-later").add(new Option(names[code], code));
+  });
   const sweep = makeSweeper("plan", (input) => adaptivePlan(input), (res) => {
-    lastStart = res;
+    lastPlan = res;
+    saveHover = null;
     if (!res.error) showStocks(res);
-    drawStartNow();
+    paintPlan();
   });
   const trace = makeSweeper("paths", (input) => ({ paths: project(input), check: planCheck(input) }), (res) => {
+    $("path-note").hidden = !res.error;
     if (res.error) {
       $("path-note").textContent = "The chart failed. " + res.error;
       return;
     }
     const { paths, input } = res;
     lastPaths = { paths, input };
-    if (fold.open) draw(chart, paths, input);
+    hoverAge = null;
     paintReadout(paths, input, res.check);
-    const verdict = paths
-      .map((p) => (p.depletedAge == null ? p.name + " lasts" : p.name + " runs out at " + ageLabel(p.depletedAge)))
-      .join(". ");
-    chart.setAttribute("aria-label", "Balance from " + input.age + " to " + input.endAge + ". " + verdict + ".");
+    drawPaths(chart, paths, input, hoverAge, $("legend"));
   });
 
   // Social Security is worked out from your pay until you type your own.
@@ -81,6 +79,10 @@ export function boot(root) {
       home: pressed("home"),
       ownCarry: fieldNum("own-carry"),
       spendAdjust: signedNum($("spend-adj").value),
+      matchPct: fieldNum("match"),
+      matchUpPct: fieldNum("match-up"),
+      state: $("state").value,
+      stateLater: $("state-later").value,
     };
   }
 
@@ -121,6 +123,9 @@ export function boot(root) {
     setChoice("mega", input.mega ? "1" : "0");
     setMoney("ss", input.ssAnnual);
     paintSs(input);
+    set("match", trimNum(input.matchRate * 100));
+    set("match-up", trimNum(input.matchUp * 100));
+    set("state", input.state);
     set("ss-age", String(input.ssAge));
     set("inflation", trimNum(input.inflation * 100));
     set("ret-avg", trimNum(input.avg * 100));
@@ -238,7 +243,7 @@ export function boot(root) {
 
   function paintReadout(paths, input, check) {
     const cautious = paths.find((p) => p.key === "bad");
-    const median = cautious;
+    const typical = paths.find((p) => p.key === "mid");
     const plan = input.annualSpend;
     const now = takeHome(input, 0, input.age + 1);
     const need = retireNeed(input, now.live);
@@ -248,7 +253,7 @@ export function boot(root) {
     $("burn-mo").textContent = money(plan / 12) + " a month after tax, in today's dollars";
     const rows = [
       ["Salary", now.salary],
-      ["Federal and California income tax", -(now.federal + now.state)],
+      [now.state > 0 ? "Federal and state income tax" : "Federal income tax", -(now.federal + now.state)],
       ["Payroll tax", -now.payroll],
       ["Into the 401(k)", -now.saved],
     ];
@@ -290,21 +295,40 @@ export function boot(root) {
     const ok = check.success >= 0.9;
     $("burn-avg").classList.toggle("pos", ok);
     $("burn-avg").classList.toggle("neg", !ok);
+    const card = $("stat-lasts");
+    card.className = "surplus " + (ok ? "pos" : "neg");
+    $("lasts-k").textContent = "Your money lasts to " + input.endAge + " in";
+    $("lasts-v").textContent = (pct >= 100 ? "Over 99" : pct <= 0 ? "Under 1" : pct) + " of 100 markets";
+    $("vs-at").textContent = "At " + input.retireAge;
+    const body = $("vs-body");
+    body.replaceChildren();
+    [["Typical", typical], ["Bad 1 in 10", cautious]].forEach(([name, p]) => {
+      const row = body.insertRow();
+      row.insertCell().textContent = name;
+      row.insertCell().textContent = moneyShort(p.nest);
+      row.insertCell().textContent = p.depletedAge == null ? "Never" : "At " + ageLabel(p.depletedAge);
+    });
+    $("vs-note").textContent = "Spending " + money(plan) + " a year after tax, in today's dollars." +
+      (ok ? " Up to " + money(cautious.burn) + " would last in 90 of 100." : "");
     const ways = [];
     if (!ok) {
       if (check.retireAt !== Infinity && check.retireAt != null) ways.push("retire at " + check.retireAt);
       if (check.saveAt != null && !check.saveCapped) ways.push("save " + Math.round(check.saveAt * 100) + "% of pay");
-      ways.push("spend " + money(cautious.burn));
+      ways.push("spend " + money(cautious.burn) + " a year");
     }
-    const quick = $("quick");
-    quick.className = "quick " + (ok ? "pos" : "neg");
-    quick.textContent = money(plan) + " a year lasts to " + input.endAge + " in " + pct + " of 100 markets. " +
-      (ok ? "Up to " + money(cautious.burn) + " would last in 90." : "For 90, " + ways.join(", or ") + ".");
+    $("ways").hidden = ok;
+    $("ways").textContent = ok ? "" : "To last in 90 of 100: " + (ways.length > 1 ? ways.slice(0, -1).join(", ") + ", or " : "") + ways[ways.length - 1] + ".";
+    const usualMatch = Math.round(input.matchRate * 100) === DEFAULTS.matchPct && trimNum(input.matchUp * 100) === String(DEFAULTS.matchUpPct);
+    const split = contributionSplit(input, 0, input.age + 1);
+    const most = contributionSplit({ ...input, savePct: 1 }, 0, input.age + 1).match;
+    const missed = most - split.match;
+    $("match-flag").hidden = missed < 1 && (!usualMatch || matchSeen);
+    $("match-flag").textContent = missed >= 1 ? "You are leaving " + money(missed) + " a year of employer match behind."
+      : "Counts a typical employer match, 4% of pay. Put yours in under You now.";
     answer("spend", money(plan) + " a year");
     answer("lasts", money(cautious.burn) + " a year", ok ? "pos" : "neg");
     answer("nest", moneyShort(cautious.nest));
-    answer("balance-fold", cautious.depletedAge == null ? "Lasts" : "Gone by " + ageLabel(cautious.depletedAge));
-    answer("you", input.age + ", " + moneyShort(input.salary) + " pay");
+    answer("you", input.age + ", " + moneyShort(input.salary) + ", " + names[input.state]);
     answer("then", input.home === "own" ? "Home paid off" : "Still renting");
 
     paths.forEach((p) => {
@@ -312,132 +336,17 @@ export function boot(root) {
       $(p.key + "-nest").textContent = money(p.nest);
     });
 
-    $("path-note").textContent = "Dotted line is retirement.";
+    $("state-hint").textContent = stateSentence(input, cautious.taxShare);
 
-    const year = median.points.find((pt) => Math.abs(pt.age - (input.age + 1)) < 0.02) || median.points[1];
+    const year = cautious.points.find((pt) => Math.abs(pt.age - (input.age + 1)) < 0.02) || cautious.points[1];
     const savedNow = contributionSplit(input, 0, input.age + 1);
     $("year-now").textContent = money(input.balance);
-    $("year-add").textContent = money(savedNow.total);
+    $("year-add").textContent = money(savedNow.total + savedNow.match);
     $("year-next").textContent = year ? money(year.balance) : "—";
-    $("year-real").textContent = (median.real * 100).toFixed(1) + "%";
-    $("year-compound").textContent = (median.compound * 100).toFixed(1) + "%";
+    $("year-real").textContent = (cautious.real * 100).toFixed(1) + "%";
+    $("year-compound").textContent = (cautious.compound * 100).toFixed(1) + "%";
     $("save-note").textContent = saveSentence(input, savedNow);
-    $("tax-note").textContent = taxSentence(input, spendTax(input, median.taxShare));
-  }
-
-  function draw(canvas, paths, input) {
-    const parent = canvas.parentElement;
-    const w = parent.clientWidth;
-    const h = parent.clientHeight;
-    if (w < 10 || h < 10) return false;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    canvas.style.width = w + "px";
-    canvas.style.height = h + "px";
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-
-    const style = getComputedStyle(document.documentElement);
-    const ink = style.getPropertyValue("--muted").trim() || "#6b625b";
-    const line = style.getPropertyValue("--line").trim() || "#e4dcd0";
-    const colors = {
-      bad: style.getPropertyValue("--good").trim(),
-      below: style.getPropertyValue("--house").trim(),
-    };
-
-    // Only the lines you plan on are drawn. The median is a note in the cards, not a line.
-    let maxV = 1;
-    paths.filter((p) => p.key !== "mid").forEach((p) => {
-      p.points.forEach((pt) => {
-        if (pt.balance > maxV) maxV = pt.balance;
-      });
-    });
-    const million = 1000000;
-    maxV = Math.max(million, Math.ceil(maxV / million) * million);
-
-    const padL = w < 420 ? 42 : 48;
-    const padR = 22;
-    const padT = 12;
-    const padB = 22;
-    const xOf = (age) => padL + ((age - input.age) / (input.endAge - input.age)) * (w - padL - padR);
-    const yOf = (v) => padT + (1 - v / maxV) * (h - padT - padB);
-
-    ctx.font = "11px system-ui, sans-serif";
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = line;
-    ctx.fillStyle = ink;
-    const plotH = h - padT - padB;
-    const millionGap = plotH / (maxV / million);
-    let labelEvery = 1;
-    while (millionGap * labelEvery < 11 && labelEvery < 20) labelEvery += 1;
-    for (let v = 0; v <= maxV + 1; v += million) {
-      const y = yOf(v);
-      ctx.beginPath();
-      ctx.moveTo(padL, y);
-      ctx.lineTo(w - padR, y);
-      ctx.stroke();
-      if ((v / million) % labelEvery === 0) {
-        ctx.textAlign = "right";
-        ctx.textBaseline = "middle";
-        ctx.fillText(v === 0 ? "$0" : moneyShort(v), padL - 6, y);
-      }
-    }
-
-    const xr = xOf(input.retireAge);
-    ctx.save();
-    ctx.setLineDash([2, 4]);
-    ctx.strokeStyle = ink;
-    ctx.beginPath();
-    ctx.moveTo(xr, padT);
-    ctx.lineTo(xr, h - padB);
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    const fiveYears = [];
-    const firstTick = Math.ceil(input.age / 10) * 10;
-    const lastTick = Math.floor(input.endAge / 10) * 10;
-    for (let age = firstTick; age <= lastTick; age += 10) fiveYears.push(age);
-    const placed = [];
-    const paintAge = (age) => {
-      const x = xOf(age);
-      if (placed.some((px) => Math.abs(px - x) < 16)) return;
-      placed.push(x);
-      ctx.fillText(String(age), x, h - padB + 6);
-    };
-    fiveYears.forEach(paintAge);
-    [input.age, input.endAge].forEach(paintAge);
-
-    ["below", "bad"].forEach((key) => {
-      const path = paths.find((p) => p.key === key);
-      ctx.beginPath();
-      ctx.strokeStyle = colors[key];
-      ctx.lineWidth = 2.25;
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      path.points.forEach((pt, i) => {
-        const x = xOf(pt.age);
-        const y = yOf(pt.balance);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-    });
-
-    const legend = $("legend");
-    legend.innerHTML = "";
-    paths.filter((p) => p.key !== "mid").forEach((p) => {
-      const item = document.createElement("span");
-      const sw = document.createElement("i");
-      sw.style.background = colors[p.key];
-      item.appendChild(sw);
-      item.appendChild(document.createTextNode(p.name + ", " + p.note));
-      legend.appendChild(item);
-    });
-    return true;
+    $("tax-note").textContent = taxSentence(input, spendTax(input, cautious.taxShare), names[input.stateLater]);
   }
 
   function scheduleSave(input) {
@@ -470,6 +379,10 @@ export function boot(root) {
       ["swing", trimNum(input.vol * 100), String(DEFAULTS.volPct)],
       ["acct", input.account, DEFAULTS.account],
       ["file", input.filing, DEFAULTS.filing],
+      ["match", trimNum(input.matchRate * 100), String(DEFAULTS.matchPct)],
+      ["matchup", trimNum(input.matchUp * 100), String(DEFAULTS.matchUpPct)],
+      ["st", input.state, DEFAULTS.state],
+      ["st2", $("state-later").value, ""],
     ];
     map.forEach(([k, v, def]) => {
       if (String(v) !== String(def)) params.set(k, String(v));
@@ -484,6 +397,7 @@ export function boot(root) {
   function onEdit(event) {
     const t = event.target;
     if (!(t instanceof HTMLElement) || !root.contains(t)) return;
+    if (t.id === "match" || t.id === "match-up") matchSeen = true;
     // Clearing the box goes back to the estimate.
     if (t.id === "ss") ssTyped = t.value.trim() !== "";
     if (t.classList.contains("money") && event.type === "input") {
@@ -556,70 +470,57 @@ export function boot(root) {
 
   const observer = new ResizeObserver(() => redraw());
   observer.observe(chart.parentElement);
-  observer.observe(startChart.parentElement);
-  const onToggle = () => {
-    if (fold.open) requestAnimationFrame(redraw);
-  };
-  fold.addEventListener("toggle", onToggle);
-
   function redraw() {
-    if (!lastPaths) {
-      schedule();
-      return;
-    }
-    if (fold.open) draw(chart, lastPaths.paths, lastPaths.input);
-    drawStartNow();
+    if (lastPaths) drawPaths(chart, lastPaths.paths, lastPaths.input, hoverAge, $("legend"));
+    else schedule();
+    if ($("schedule").open) paintPlan();
   }
 
-  function drawStartNow() {
-    if (!lastStart) return;
-    if (lastStart.error) {
-      $("start-note").hidden = false;
-      $("start-note").textContent = "The chart failed. " + lastStart.error;
-      return;
-    }
-    drawStart(startChart, lastStart, hoverAge, conf, unit, $);
+  function paintPlan() {
+    if (!lastPlan) return;
+    if (lastPlan.error) $("save-big").textContent = "That failed. " + lastPlan.error;
+    else paintSave(lastPlan, conf, saveHover, $);
   }
 
-  const ageFromPointer = (event) => {
-    if (!lastStart || !lastStart.ages || !lastStart.ages.length) return null;
-    const rect = startChart.getBoundingClientRect();
-    const g = startGeometry(rect.width, lastStart.input);
-    return Math.min(g.last, Math.max(g.first, g.ageOf(event.clientX - rect.left)));
+  // A mouse reads an age by hovering, a finger by tapping.
+  const readAges = (canvas, range, show) => {
+    canvas.addEventListener("pointermove", (event) => event.pointerType === "mouse" && pick(event));
+    canvas.addEventListener("pointerdown", pick);
+    canvas.addEventListener("pointerleave", (event) => event.pointerType === "mouse" && show(null));
+    function pick(event) {
+      const ages = range();
+      if (!ages) return;
+      const rect = canvas.getBoundingClientRect();
+      show(barGeometry(rect.width, ages[0], ages[1]).ageOf(event.clientX - rect.left));
+    }
   };
-  const onHover = (event) => {
-    // A mouse reads an age by hovering; a finger by tapping. Nothing on the chart moves.
-    if (event.type === "pointermove" && event.pointerType !== "mouse") return;
-    const age = ageFromPointer(event);
+  readAges(chart, () => lastPaths && [lastPaths.input.age, lastPaths.input.endAge], (age) => {
     if (age === hoverAge) return;
     hoverAge = age;
-    drawStartNow();
+    redraw();
+  });
+  readAges($("startChart"), () => lastPlan && !lastPlan.error && [lastPlan.input.age, lastPlan.input.retireAge - 1], (age) => {
+    if (age === saveHover) return;
+    saveHover = age;
+    paintPlan();
+  });
+  const onSchedule = () => {
+    if ($("schedule").open) requestAnimationFrame(paintPlan);
   };
-  const onLeave = (event) => {
-    if (event.pointerType !== "mouse") return;
-    hoverAge = null;
-    drawStartNow();
-  };
+  $("schedule").addEventListener("toggle", onSchedule);
   const onConf = (event) => {
-    const pick = event.target.closest("[data-conf], [data-unit], [data-turn-mega]");
+    const pick = event.target.closest("[data-conf], [data-turn-mega]");
     if (!pick || !root.contains(pick)) return;
     if (pick.hasAttribute("data-conf")) {
       conf = Number(pick.getAttribute("data-conf")) || 0;
       root.querySelectorAll("[data-conf]").forEach((b) => b.setAttribute("aria-pressed", b === pick ? "true" : "false"));
-      drawStartNow();
-    } else if (pick.hasAttribute("data-unit")) {
-      unit = pick.getAttribute("data-unit") === "%" ? "%" : "$";
-      root.querySelectorAll("[data-unit]").forEach((b) => b.setAttribute("aria-pressed", b === pick ? "true" : "false"));
-      drawStartNow();
+      paintPlan();
     } else {
       setChoice("mega", "1");
       schedule();
     }
   };
   root.addEventListener("click", onConf);
-  startChart.addEventListener("pointermove", onHover);
-  startChart.addEventListener("pointerdown", onHover);
-  startChart.addEventListener("pointerleave", onLeave);
 
   loadInitial();
   render();
@@ -631,11 +532,8 @@ export function boot(root) {
     root.removeEventListener("click", onPick);
     copy.removeEventListener("click", onCopy);
     observer.disconnect();
-    fold.removeEventListener("toggle", onToggle);
     root.removeEventListener("click", onConf);
-    startChart.removeEventListener("pointermove", onHover);
-    startChart.removeEventListener("pointerdown", onHover);
-    startChart.removeEventListener("pointerleave", onLeave);
+    $("schedule").removeEventListener("toggle", onSchedule);
     clearTimeout(liveTimer);
     clearTimeout(frame);
   };
@@ -673,10 +571,15 @@ export function boot(root) {
           otherSaveMonth: q.get("osave"),
           home: q.get("home"),
           ownCarry: q.get("carry"),
+          matchPct: q.get("match"),
+          matchUpPct: q.get("matchup"),
+          state: q.get("st"),
+          stateLater: q.get("st2"),
         }
       : {};
     ssTyped = dropEmpty(src).ssAnnual != null;
     const input = normalize({ ...DEFAULTS, ...dropEmpty(src) });
+    $("state-later").value = src.stateLater && names[src.stateLater] ? src.stateLater : "";
     applyNormalized(input, null);
     setMoney("balance-amt", input.balance);
   }
@@ -698,7 +601,7 @@ function makeSweeper(kind, compute, onDone) {
     }, 0);
   };
   try {
-    worker = new Worker(new URL("./start-worker.js?v=7", import.meta.url), { type: "module" });
+    worker = new Worker(new URL("./start-worker.js?v=8", import.meta.url), { type: "module" });
   } catch (err) {
     worker = null;
   }
@@ -747,23 +650,192 @@ const PLAN_FOR = [
   { name: "half of markets", short: "half" },
 ];
 
-// One slot per working age; bars sit in the middle of their slot.
-function startGeometry(w, input) {
+// One bar per age, first to last.
+function barGeometry(w, first, last) {
   const padL = w < 420 ? 40 : 50;
   const padR = w < 420 ? 8 : 14;
-  const first = input.age;
-  const last = Math.max(input.age, input.retireAge - 1);
-  const slots = last - first + 1;
-  const slot = Math.max(1, w - padL - padR) / slots;
+  const slot = Math.max(1, w - padL - padR) / (last - first + 1);
   return {
     padL,
     padR,
-    first,
-    last,
     slot,
     xOf: (age) => padL + (age - first + 0.5) * slot,
-    ageOf: (x) => first + Math.floor((x - padL) / slot),
+    ageOf: (x) => Math.min(last, Math.max(first, first + Math.floor((x - padL) / slot))),
   };
+}
+
+/**
+ * Both charts on this page: a bar for every age in a typical market, a dashed line for a worse one, and optionally a
+ * thin line to compare. `key` lists what is drawn and doubles as the read-out when an age is picked.
+ */
+function drawBars(canvas, legend, { first, bars, dash, line, mark, labels, key, hover, note }) {
+  const w = canvas.parentElement.clientWidth;
+  const h = canvas.parentElement.clientHeight;
+  if (w < 10 || h < 10) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const [ink, muted, grid, card] = ["--ink", "--muted", "--line", "--card"].map(themeColor);
+  const last = first + bars.length - 1;
+  const g = barGeometry(w, first, last);
+  const padT = 20;
+  const padB = 22;
+  const top = Math.max(1000, ...bars.map((b) => b.v), ...dash.filter((v) => v != null), ...(line || []));
+  const step = niceCeil(top / 4);
+  const rows = Math.max(2, Math.ceil(top / step - 1e-9));
+  const yOf = (v) => padT + (1 - v / (step * rows)) * (h - padT - padB);
+  const base = yOf(0);
+
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.lineWidth = 1;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i <= rows; i++) {
+    ctx.strokeStyle = grid;
+    ctx.beginPath();
+    ctx.moveTo(g.padL, yOf(i * step));
+    ctx.lineTo(w - g.padR, yOf(i * step));
+    ctx.stroke();
+    ctx.fillStyle = muted;
+    ctx.fillText(i === 0 ? "$0" : moneyShort(i * step), g.padL - 6, yOf(i * step));
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  const placed = [];
+  const tick = (age) => {
+    const x = g.xOf(age);
+    if (placed.some((px) => Math.abs(px - x) < 20)) return;
+    placed.push(x);
+    ctx.fillText(String(age), x, h - padB + 6);
+  };
+  tick(first);
+  tick(last);
+  const every = last - first > 40 ? 10 : 5;
+  for (let a = Math.ceil(first / every) * every; a < last; a += every) tick(a);
+
+  const bw = Math.max(1.5, Math.min(18, g.slot * 0.72));
+  bars.forEach((b, i) => {
+    if (b.v <= 0) return;
+    ctx.globalAlpha = hover === first + i ? 1 : b.alpha;
+    ctx.fillStyle = b.color;
+    ctx.fillRect(g.xOf(first + i) - bw / 2, yOf(b.v), bw, base - yOf(b.v));
+  });
+  ctx.globalAlpha = 1;
+
+  const stroke = (values, color, width, pattern) => {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash(pattern);
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    values.forEach((v, i) => {
+      if (v != null) ctx[i && values[i - 1] != null ? "lineTo" : "moveTo"](g.xOf(first + i), yOf(v));
+    });
+    ctx.stroke();
+    ctx.restore();
+  };
+  if (line) stroke(line, ink, 1.4, []);
+  stroke(dash, themeColor("--rent"), 2.2, [6, 4]);
+  if (mark != null) {
+    const x = g.xOf(mark) - g.slot / 2;
+    ctx.save();
+    ctx.setLineDash([2, 4]);
+    ctx.strokeStyle = muted;
+    ctx.beginPath();
+    ctx.moveTo(x, padT);
+    ctx.lineTo(x, base);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (hover != null) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(g.xOf(hover), padT);
+    ctx.lineTo(g.xOf(hover), base);
+    ctx.stroke();
+  }
+
+  // Labels sit on the chart, and move up or down rather than cover each other.
+  const boxes = [];
+  labels.forEach((lb) => {
+    ctx.font = "650 11px system-ui, sans-serif";
+    const tw = ctx.measureText(lb.text).width;
+    const x0 = Math.max(g.padL + 2, Math.min(g.xOf(lb.age) - tw / 2, w - g.padR - tw - 2));
+    for (const dy of [0, -14, 14, -28, 28]) {
+      const box = { x: x0 - 2, y: (lb.v == null ? 2 : yOf(lb.v) - 18) + dy, w: tw + 4, h: 14 };
+      if (box.y < 0 || box.y + box.h > base) continue;
+      if (boxes.some((b) => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h)) continue;
+      boxes.push(box);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = card;
+      ctx.globalAlpha = 0.88;
+      ctx.beginPath();
+      ctx.roundRect(box.x - 2, box.y - 1, box.w + 4, box.h + 1, 4);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = lb.color || ink;
+      ctx.fillText(lb.text, x0, box.y + 1);
+      break;
+    }
+  });
+
+  legend.replaceChildren();
+  if (hover != null) legend.append(Object.assign(document.createElement("span"), { textContent: "At " + hover }));
+  key.forEach((k) => {
+    const item = document.createElement("span");
+    const swatch = document.createElement("i");
+    swatch.className = k.kind || "";
+    swatch.style[k.kind === "dash" ? "color" : "background"] = k.color;
+    item.append(swatch, k.name + (hover == null ? "" : ": " + k.at(hover - first)));
+    legend.append(item);
+  });
+  canvas.setAttribute("aria-label", note);
+}
+
+function themeColor(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/** Your balance at every age: it builds until you retire, then you live on it. */
+function drawPaths(canvas, paths, input, hover, legend) {
+  const typical = paths.find((p) => p.key === "mid");
+  const bad = paths.find((p) => p.key === "bad");
+  const years = Array.from({ length: input.endAge - input.age + 1 }, (_, i) => input.age + i);
+  const mid = years.map((age) => balanceAt(typical, age));
+  const low = years.map((age) => balanceAt(bad, age));
+  const [green, warm] = ["--good", "--rent"].map(themeColor);
+  const labels = [{ age: input.retireAge, text: "Retire at " + input.retireAge }];
+  if (bad.depletedAge != null) labels.push({ age: (input.retireAge + 2 * bad.depletedAge) / 3, v: 1.15 * balanceAt(bad, input.retireAge), text: "Bad market: gone at " + ageLabel(bad.depletedAge), color: warm });
+  if (typical.depletedAge != null) labels.push({ age: typical.depletedAge, v: 0, text: "Typical: gone at " + ageLabel(typical.depletedAge), color: green });
+  drawBars(canvas, legend, {
+    first: input.age,
+    bars: years.map((age, i) => ({ v: mid[i], color: green, alpha: age < input.retireAge ? 0.75 : 0.42 })),
+    // Once it is gone the line stops.
+    dash: low.map((v, i) => (i && v <= 0.5 && low[i - 1] <= 0.5 ? null : v)),
+    mark: input.retireAge,
+    labels,
+    hover,
+    key: [
+      { name: "Typical market", color: green, kind: "bar", at: (i) => moneyShort(mid[i]) },
+      { name: "Bad 1 in 10", color: warm, kind: "dash", at: (i) => moneyShort(low[i]) },
+    ],
+    note: "Your balance from " + input.age + " to " + input.endAge + ". " + [["Typical market", typical], ["Bad 1 in 10", bad]]
+      .map(([name, p]) => name + (p.depletedAge == null ? " lasts" : " runs out at " + ageLabel(p.depletedAge))).join(". ") + ".",
+  });
+}
+
+function balanceAt(path, age) {
+  const pts = path.points;
+  const i = pts.findIndex((pt) => pt.age >= age - 0.01);
+  return i < 0 ? pts[pts.length - 1].balance : pts[i].balance;
 }
 
 function pctText(v) {
@@ -809,26 +881,18 @@ function smoothRows(rows) {
   });
 }
 
-/**
- * How much to save: this year's amount for the chosen plan, then each later year's amount if markets are typical
- * (bars) or below average (dashed), next to what you save now.
- */
-function drawStart(canvas, res, hover, conf, unit, $) {
+/** How much to save: this year's amount for the chosen plan, then a schedule for typical and below-average markets. */
+function paintSave(res, conf, hover, $) {
   const input = res.input;
   const plan = res.plans[conf] || res.plans[0];
-  const spec = PLAN_FOR[conf] || PLAN_FOR[0];
-  if (!plan || !res.you || !res.you.length) return false;
   const typ = smoothRows(plan.typical);
   const rough = smoothRows(plan.rough);
   const you = res.you;
   const now = plan.typical[0];
-  const val = (r) => (unit === "%" ? r.share || 0 : r.saved);
-  const fmt = (v) => (unit === "%" ? pctText(v) : moneyShort(v));
   const limit = input.mega ? "401(k) and mega backdoor" : "401(k)";
   const stop = stopAge(plan.typical);
   const stopRough = stopAge(plan.rough);
 
-  $("start-note").hidden = true;
   // The answer: this year's amount.
   const big = $("save-big");
   const sub = $("save-sub");
@@ -860,185 +924,48 @@ function drawStart(canvas, res, hover, conf, unit, $) {
     pathLine.textContent = text;
   }
 
-  const parent = canvas.parentElement;
-  const w = parent.clientWidth;
-  const h = parent.clientHeight;
-  if (w < 10 || h < 10) return false;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  canvas.style.width = w + "px";
-  canvas.style.height = h + "px";
-  const ctx = canvas.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
+  paintPlanTable(res, conf, $, typ, rough);
 
-  const style = getComputedStyle(document.documentElement);
-  const ink = style.getPropertyValue("--ink").trim() || "#1f1a17";
-  const muted = style.getPropertyValue("--muted").trim() || "#6b625b";
-  const grid = style.getPropertyValue("--line").trim() || "#e4dcd0";
-  const card = style.getPropertyValue("--card").trim() || "#fffdf8";
-  const green = style.getPropertyValue("--good").trim() || "#1f6b45";
-  const warm = style.getPropertyValue("--rent").trim() || "#a65b2b";
-  const g = startGeometry(w, input);
-  const padT = 20;
-  const padB = 22;
-
-  let top = 0;
-  [typ, rough, you].forEach((rows) => rows.forEach((r) => (top = Math.max(top, val(r)))));
-  const step = niceCeil(Math.max(unit === "%" ? 0.02 : 1000, top) / 4);
-  const rows = Math.max(2, Math.ceil(top / step - 1e-9));
-  const yTop = step * rows;
-  const plotH = h - padT - padB;
-  const yOf = (v) => padT + (1 - Math.min(v, yTop) / yTop) * plotH;
-
-  ctx.font = "11px system-ui, sans-serif";
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= rows; i++) {
-    const y = yOf(i * step);
-    ctx.strokeStyle = grid;
-    ctx.beginPath();
-    ctx.moveTo(g.padL, y);
-    ctx.lineTo(w - g.padR, y);
-    ctx.stroke();
-    ctx.fillStyle = muted;
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "right";
-    ctx.fillText(i === 0 ? (unit === "%" ? "0%" : "$0") : fmt(i * step), g.padL - 6, y);
-  }
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  const placedX = [];
-  const paintAge = (age) => {
-    const x = g.xOf(age);
-    if (placedX.some((px) => Math.abs(px - x) < 18)) return;
-    placedX.push(x);
-    ctx.fillText(String(age), x, h - padB + 6);
-  };
-  paintAge(g.first);
-  paintAge(g.last);
-  for (let a = Math.ceil(g.first / 5) * 5; a <= g.last; a += 5) paintAge(a);
-
-  // Bars: what to save each year if markets are typical. This year's bar is the darkest.
-  const bw = Math.max(2, Math.min(18, g.slot * 0.72));
-  typ.forEach((r, i) => {
-    const v = val(r);
-    if (v <= 0) return;
-    const x = g.xOf(r.age) - bw / 2;
-    const y = yOf(v);
-    ctx.fillStyle = r.over ? warm : green;
-    ctx.globalAlpha = r.over ? 0.45 : i === 0 ? 1 : hover === r.age ? 0.95 : 0.62;
-    ctx.fillRect(x, y, bw, yOf(0) - y);
-  });
-  ctx.globalAlpha = 1;
-  if (hover != null) {
-    const r = typ.find((x) => x.age === hover);
-    if (r && val(r) > 0) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(g.xOf(r.age) - bw / 2, yOf(val(r)), bw, yOf(0) - yOf(val(r)));
-    }
-  }
-
-  const line = (rowsToDraw, color, width, dash) => {
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.setLineDash(dash);
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    let pen = false;
-    rowsToDraw.forEach((r) => {
-      if (r.over) {
-        pen = false;
-        return;
-      }
-      const x = g.xOf(r.age);
-      const y = yOf(val(r));
-      if (!pen) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-      pen = true;
-    });
-    ctx.stroke();
-    ctx.restore();
-  };
-  line(you, ink, 1.4, []);
-  line(rough, warm, 2.2, [6, 4]);
-
-  // Direct labels, skipped where they would collide.
+  const [green, warm, ink] = ["--good", "--rent", "--ink"].map(themeColor);
+  const amount = (r) => (r.over ? "over the limit" : r.saved > 0 ? moneyShort(r.saved) : "nothing");
   const labels = [];
-  if (!now.over) labels.push({ x: g.xOf(input.age) - bw / 2, y: yOf(val(typ[0])) - 4, text: "now " + fmt(val(plan.typical[0])), color: green, strong: true });
-  if (stop != null) labels.push({ x: g.xOf(stop) - 4, y: yOf(0) - 4, text: "stop at " + stop, color: green, strong: true });
-  const roughOk = rough.filter((r) => !r.over);
-  if (roughOk.length) {
-    const peak = roughOk.reduce((m, r) => (val(r) > val(m) ? r : m), roughOk[0]);
-    labels.push({ x: g.xOf(peak.age) - 30, y: yOf(val(peak)) - 6, text: "below average", color: warm });
-  }
-  const youEnd = you[you.length - 1];
-  labels.push({ x: g.xOf(youEnd.age) - 50, y: yOf(val(youEnd)) - 5, text: "you now", color: ink });
-  const boxes = [];
-  labels.forEach((lb) => {
-    ctx.font = (lb.strong ? "700 " : "600 ") + "11px system-ui, sans-serif";
-    const tw = ctx.measureText(lb.text).width;
-    const x0 = Math.max(g.padL + 2, Math.min(lb.x, w - g.padR - tw - 2));
-    for (const dy of [0, -13, 13, -26]) {
-      const y0 = lb.y + dy - 12;
-      const box = { x: x0 - 2, y: y0, w: tw + 4, h: 14 };
-      if (box.y < 0 || box.y + box.h > h - padB) continue;
-      if (boxes.some((b) => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h)) continue;
-      boxes.push(box);
-      ctx.save();
-      ctx.textAlign = "left";
-      ctx.textBaseline = "top";
-      ctx.strokeStyle = card;
-      ctx.lineWidth = 3.5;
-      ctx.lineJoin = "round";
-      ctx.strokeText(lb.text, x0, y0 + 1);
-      ctx.fillStyle = lb.color;
-      ctx.fillText(lb.text, x0, y0 + 1);
-      ctx.restore();
-      break;
-    }
+  if (now.over) labels.push({ age: input.age + (input.retireAge - input.age) / 3, v: typ[0].saved, text: "The limit, not enough", color: warm });
+  else labels.push({ age: input.age, v: now.saved, text: "Save " + moneyShort(now.saved) + " now", color: green });
+  if (stop != null) labels.push({ age: stop, v: 0, text: "Can stop at " + stop, color: green });
+  labels.push({ age: input.retireAge - 1, v: you[you.length - 1].saved, text: "What you save now", color: ink });
+  const key = [];
+  if (typ.some((r) => !r.over)) key.push({ name: "Typical market", color: green, kind: "bar", at: (i) => amount(typ[i]) });
+  if (typ.some((r) => r.over)) key.push({ name: "Limit, not enough", color: warm, kind: "bar", at: (i) => (typ[i].over ? moneyShort(typ[i].saved) : "no") });
+  if (rough.some((r) => !r.over)) key.push({ name: "Weak market, 1 in 4", color: warm, kind: "dash", at: (i) => amount(rough[i]) });
+  key.push({ name: "What you save now", color: ink, at: (i) => moneyShort(you[i].saved) });
+  drawBars($("startChart"), $("start-legend"), {
+    first: input.age,
+    bars: typ.map((r, i) => ({ v: r.saved, color: r.over ? warm : green, alpha: r.over ? 0.45 : i === 0 ? 1 : 0.62 })),
+    dash: rough.map((r) => (r.over ? null : r.saved)),
+    line: you.map((r) => r.saved),
+    labels,
+    hover,
+    key,
+    note: big.textContent + ". " + pathLine.textContent,
   });
-
-  const legend = $("start-legend");
-  legend.innerHTML = "";
-  const add = (label, color, kind) => {
-    const item = document.createElement("span");
-    const sw = document.createElement("i");
-    if (kind) sw.className = kind;
-    if (kind === "dash") sw.style.color = color;
-    else sw.style.background = color;
-    item.append(sw, document.createTextNode(label));
-    legend.appendChild(item);
-  };
-  if (typ.some((r) => !r.over)) add("Typical markets", green, "bar");
-  if (typ.some((r) => r.over)) add("The most the " + limit + " takes, not enough", warm, "bar");
-  if (roughOk.length) add("Below average (3 in 4 did better)", warm, "dash");
-  add("You now, " + Math.round(input.savePct * 100) + "% of pay", ink);
-
-  paintPlanTable(res, conf, hover, $, typ, rough);
-  canvas.setAttribute("aria-label", big.textContent + ". " + pathLine.textContent);
-  return true;
 }
 
-function paintPlanTable(res, conf, hover, $, typ, rough) {
+function paintPlanTable(res, conf, $, typ, rough) {
   const input = res.input;
   const spec = PLAN_FOR[conf] || PLAN_FOR[0];
   const plan = res.plans[conf] || res.plans[0];
   const lead = $("plan-lead");
   const table = $("plan-table");
-  lead.textContent = "Save this year's amount, then check again next year. Each amount lasts in " + spec.name + " from the balance you would have then.";
+  lead.textContent = "Save this year's amount, then check again next year. Each amount lasts in " + spec.name + " from the balance you would have then." +
+    (input.matchRate * input.matchUp > 0 ? " Your employer's match comes on top. Even once you can stop, saving enough to get it is free money." : "");
   const none = plan.typical.every((r) => r.over) && plan.rough.every((r) => r.over);
   table.hidden = none;
   if (none) lead.textContent = "No year fits under the limit. Retire later, spend less, or try the mega backdoor.";
   const ages = [input.age];
   for (let a = Math.ceil((input.age + 1) / 5) * 5; a < input.retireAge; a += 5) ages.push(a);
   if (ages[ages.length - 1] !== input.retireAge - 1 && input.retireAge - 1 > input.age) ages.push(input.retireAge - 1);
-  if (hover != null && !ages.includes(hover)) ages.push(hover);
-  ages.sort((a, b) => a - b);
   const stop = stopAge(plan.typical);
-  answer("schedule", plan.typical[0].over ? "Over the limit" : stop != null ? "Nothing from " + stop : "Until " + input.retireAge, plan.typical[0].over ? "neg" : "");
+  answer("schedule", plan.typical[0].over ? "Over the limit" : money(Math.round(plan.typical[0].saved / 100) * 100) + " this year", plan.typical[0].over ? "neg" : "");
 
   const cell = (r) => {
     if (!r) return "—";
@@ -1052,8 +979,7 @@ function paintPlanTable(res, conf, hover, $, typ, rough) {
     const i = a - input.age;
     const t = (a === input.age ? plan.typical : typ)[i];
     const r = (a === input.age ? plan.rough : rough)[i];
-    const cls = [a === input.age ? "you" : "", a === hover ? "hover" : ""].join(" ").trim();
-    return '<tr class="' + cls + '"><td>' + (a === input.age ? a + ", now" : a) + (stop === a ? '<span class="sub">can stop</span>' : "") +
+    return (a === input.age ? '<tr class="you">' : "<tr>") + "<td>" + (a === input.age ? a + ", now" : a) + (stop === a ? '<span class="sub">can stop</span>' : "") +
       '</td><td class="later">' + cell(t) + '</td><td class="hide-sm">' + (t && !t.over && t.share != null ? pctText(t.share) : "—") +
       '</td><td class="hide-sm">' + (t ? moneyShort(t.balance) : "—") + "</td><td>" + cell(r) + "</td></tr>";
   }).join("");
@@ -1129,10 +1055,19 @@ function saveSentence(input, split) {
     text += ". Roth is paid with taxed pay: at your " + Math.round(split.taxRate * 100) + "% marginal rate, a dollar of pay puts " +
       money(100 * (1 - split.taxRate)).replace("$", "") + " cents in";
   }
+  if (split.match > 0) text += ". Your employer adds " + money(split.match);
   return text + ".";
 }
 
-function taxSentence(input, tax) {
+// What the state you retire in takes from a year of spending.
+function stateSentence(input, share) {
+  const name = window.StateRetire.NAMES[input.stateLater];
+  const state = spendTax(input, share).steady.bill.state;
+  if (state >= 50) return name + " would take about " + money(Math.round(state / 100) * 100) + " a year.";
+  return name + " would take nothing from this plan.";
+}
+
+function taxSentence(input, tax, place) {
   const steady = tax.steady;
   const share = tax.share;
   let text =
@@ -1156,7 +1091,7 @@ function taxSentence(input, tax) {
       money(steady.bill.federal) +
       " federal, " +
       money(steady.bill.state) +
-      " California).";
+      " " + place + ").";
   }
   if (tax.before) {
     text +=

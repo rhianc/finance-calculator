@@ -1,4 +1,6 @@
-import { normalize, project, contributionSplit, taxableSocialSecurity, taxBill, compoundReal, marginalRate, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan, oddsFrom, socialSecurity, DEFAULTS } from "../js/retirement-model.js";
+import "../js/taxes.js";
+import "../js/state-retire.js";
+import { normalize, project, contributionSplit, taxableSocialSecurity, taxBill, coverSpend, compoundReal, marginalRate, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan, oddsFrom, socialSecurity, DEFAULTS } from "../js/retirement-model.js";
 
 let failed = 0;
 function check(name, cond) { print((cond ? "ok  " : "FAIL ") + name); if (!cond) failed += 1; }
@@ -51,6 +53,37 @@ const calm = normalize({ volPct: 0 });
 near("with no swings, money grows at the average", compoundReal(calm), (1 + calm.avg) / (1 + calm.inflation) - 1, 1e-9);
 check("wider swings grow slower", compoundReal(normalize({ volPct: 25 })) < cr && compoundReal(normalize({ volPct: 15 })) > cr);
 
+// The employer's match: all of the first 4% of pay, on top of what you put in.
+const at = (o) => contributionSplit(normalize(o), 0, 30);
+near("a 4% match on $200,000 is $8,000", at({ savePct: 15 }).match, 8000, 0.01);
+near("the match comes on top of your own limit", at({ savePct: 15 }).total, 24500, 0.01);
+near("put in less than 4% and you get less", at({ savePct: 2 }).match, 4000, 0.01);
+near("half of the first 6% is 3%", at({ salary: 100000, savePct: 10, matchPct: 50, matchUpPct: 6 }).match, 3000, 0.01);
+const mega = at({ salary: 400000, savePct: 60, mega: true });
+near("mega backdoor and match share the $72,000", mega.total + mega.match, 72000, 0.01);
+near("only the first $360,000 of pay is matched", mega.match, 14400, 0.01);
+
+// States. Every one has to leave exactly what you spend, and none beats a state with no income tax.
+const retired = (state, w, ss, age, filing = "single") => taxBill(w, ss, filing, "traditional", age, 1, state).state;
+near("Texas takes nothing", retired("TX", 90000, 40000, 70), 0, 0);
+near("Illinois leaves 401(k) withdrawals alone", retired("IL", 90000, 40000, 70), 0, 0);
+near("Iowa too, from 55", retired("IA", 90000, 0, 56), 0, 0);
+check("but not before 55", retired("IA", 90000, 0, 54) > 1000);
+near("Georgia leaves out $65,000 at 65, then its $15,000 deduction", retired("GA", 90000, 0, 66), 0.0499 * 10000, 1);
+check("New York City costs more than the rest of the state", retired("NYC", 90000, 0, 66) > retired("NY", 90000, 0, 66) + 1000);
+check("Vermont taxes Social Security at high income, Ohio does not", retired("VT", 100000, 40000, 70) - retired("VT", 100000, 0, 70) > 1000 && retired("OH", 100000, 40000, 70) - retired("OH", 100000, 0, 70) < 50);
+let bad = "";
+for (const code of Object.keys(globalThis.StateRetire.NAMES)) for (const filing of ["single", "joint"]) for (const age of [60, 66, 70]) {
+  const c = coverSpend(95000, age > 66 ? 40000 : 0, filing, 1, age, 1, code);
+  if (!(Math.abs(c.net - 95000) < 60) || !(c.bill.state >= 0) || c.bill.state > 0.12 * c.withdrawal) bad += code + age + filing + " " + Math.round(c.net) + "/" + Math.round(c.bill.state) + " ";
+}
+check("every state leaves what you spend " + bad, !bad);
+const live = (state) => takeHome(normalize({ state }), 0, 29).live;
+near("Texas take-home is California's plus its tax and disability", live("TX") - live("CA"), 11932.36 + 2600, 1);
+check("Pennsylvania taxes what you put in the 401(k)", takeHome(normalize({ state: "PA" }), 0, 29).state > 0.0307 * 199999);
+check("no state leaves more than one with no income tax", Object.keys(globalThis.StateRetire.NAMES).every((c) => live(c) <= live("TX") + 1));
+check("retiring elsewhere changes only retirement", normalize({ state: "CA", stateLater: "NV" }).stateLater === "NV" && normalize({ state: "NY" }).stateLater === "NY");
+
 if (failed) { print(failed + " failed"); } else print("all passed");
 
 {
@@ -90,7 +123,7 @@ if (failed) { print(failed + " failed"); } else print("all passed");
       }
       const split = contributionSplit({ ...input, savePct: r.payShare }, k, input.age + k + 1);
       const m = market[k];
-      pre = pre * (1 + m) + split.pre * (1 + m / 2);
+      pre = pre * (1 + m) + (split.pre + split.match) * (1 + m / 2);
       roth = roth * (1 + m) + split.roth * (1 + m / 2);
     }
   };

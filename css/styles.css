@@ -842,6 +842,8 @@ tbody th { color: var(--ink); font-size: inherit; font-weight: 500; }
 .controls .sliders { gap: 0.45rem; }
 @media (min-width: 1000px) { .layout.two { grid-template: "stage controls" auto "rows controls" 1fr / minmax(0, 1fr) 370px; } }
 .flag.plain { color: var(--muted); }
+#rent-note { margin-top: 0; }
+#rent-reset { min-height: 0; padding: 0; font-size: inherit; text-decoration: underline; }
 .growth-read .step { padding: 0.35rem 0; }
 .growth-read .step.total .expr, .growth-read .step.total .val { color: var(--ink); font-weight: 650; }
 .growth-read .growth-years { margin: 0.8rem 0 0.4rem; font-size: 0.88rem; font-weight: 600; }

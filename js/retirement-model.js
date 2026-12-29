@@ -1,5 +1,6 @@
 // Historical stock-year paths, in today's dollars. Spend is after-tax.
-// Not a full tax return.
+// Not a full tax return. State tax comes from js/taxes.js and js/state-retire.js, loaded before this file;
+// California's is worked out here.
 
 export const DEFAULTS = {
   age: 28,
@@ -24,6 +25,10 @@ export const DEFAULTS = {
   home: "own",
   ownCarry: 15000,
   spendAdjust: 0,
+  state: "CA",
+  stateLater: "",        // where you retire; empty is the same state
+  matchPct: 100,         // the employer adds this much per dollar you put in,
+  matchUpPct: 4,         // on up to this share of pay: the median plan's 4% (Vanguard, How America Saves 2026)
 };
 
 // Tax year 2026. Held fixed because balances are already in today's dollars.
@@ -127,6 +132,8 @@ export function normalize(raw) {
   if (endAge <= retireAge) endAge = Math.min(110, retireAge + 1);
   const ssAge = clamp(Math.round(num(raw.ssAge, DEFAULTS.ssAge)), 60, 75);
   const salary = clamp(num(raw.salary, DEFAULTS.salary), 0, 5000000);
+  const known = (code) => (globalThis.StateRetire && globalThis.StateRetire.NAMES[code] ? code : null);
+  const state = known(raw.state) || DEFAULTS.state;
   return {
     age,
     retireAge,
@@ -154,6 +161,10 @@ export function normalize(raw) {
     ownCarry: clamp(num(raw.ownCarry, DEFAULTS.ownCarry), 0, 1000000),
     // Added to what you live on now to get retirement spending. Negative spends less.
     spendAdjust: clamp(num(raw.spendAdjust, DEFAULTS.spendAdjust), -5000000, 5000000),
+    state,
+    stateLater: known(raw.stateLater) || state,
+    matchRate: clamp(num(raw.matchPct, DEFAULTS.matchPct), 0, 300) / 100,
+    matchUp: clamp(num(raw.matchUpPct, DEFAULTS.matchUpPct), 0, 25) / 100,
   };
 }
 
@@ -169,6 +180,7 @@ const DEFERRAL_2026 = 24500;
 const CATCHUP_2026 = 8000;
 const SUPER_CATCHUP_2026 = 11250;
 const ANNUAL_ADDITIONS_2026 = 72000;
+const MATCH_PAY_2026 = 360000; // the most pay a match can count
 // Prior-year FICA wages above this force the catch-up to be Roth. Indexed, so flat here.
 const ROTH_CATCHUP_WAGE = 150000;
 const CA_SENIOR = 158;
@@ -187,12 +199,13 @@ export function irsCap(age, mega) {
   return (mega ? ANNUAL_ADDITIONS_2026 : DEFERRAL_2026) + catchupAmount(age);
 }
 
-/** Federal plus California marginal rate on wages, after pre-tax deferrals. */
-export function marginalRate(wages, filing) {
+/** Federal plus state income tax that a dollar of pay saves by going in pre-tax. */
+export function marginalRate(wages, filing, state = "CA") {
   const status = filing === "joint" ? "joint" : "single";
   const fedTaxable = Math.max(0, wages - FED[status].std);
   const caTaxable = Math.max(0, wages - CA[status].std);
   const fed = bracketTax(fedTaxable + 1, FED[status].brackets) - bracketTax(fedTaxable, FED[status].brackets);
+  if (state !== "CA") return fed + globalThis.StateRetire.marginal(state, status === "joint", wages);
   const ca = bracketTax(caTaxable + 1, CA[status].brackets) - bracketTax(caTaxable, CA[status].brackets);
   return fed + ca + (caTaxable >= 1000000 ? 0.01 : 0);
 }
@@ -205,7 +218,8 @@ export function marginalRate(wages, filing) {
  * traditional X. Without it, Roth at the same percent quietly saves more.
  * The button chooses the elective deferral. Catch-up follows it, except pay
  * over $150,000 makes the catch-up Roth. Mega backdoor fills the rest of the
- * $72,000 additions limit and is Roth. Employer contributions are not included.
+ * $72,000 additions limit, less the employer's match, and is Roth. The match goes in pre-tax, on top of
+ * `total`, which is what you put in.
  */
 export function contributionSplit(input, yearsWorked, ageAtYearEnd) {
   const salary = input.salary * Math.pow(1 + input.raise, Math.max(0, yearsWorked));
@@ -216,7 +230,7 @@ export function contributionSplit(input, yearsWorked, ageAtYearEnd) {
   const rothElective = input.account === "roth";
   const rothCatch = rothElective || salary > ROTH_CATCHUP_WAGE;
   const preGuess = rothElective ? 0 : Math.min(budget, DEFERRAL_2026 + (rothCatch ? 0 : extra));
-  const taxRate = Math.min(0.9, marginalRate(salary - preGuess, input.filing));
+  const taxRate = Math.min(0.9, marginalRate(salary - preGuess, input.filing, input.state));
   const keep = 1 - taxRate;
   let left = budget;
   let pre = 0;
@@ -231,20 +245,21 @@ export function contributionSplit(input, yearsWorked, ageAtYearEnd) {
   };
   const elective = put(DEFERRAL_2026, rothElective);
   const catchTake = put(extra, rothCatch);
-  put(Math.max(0, room - elective - catchTake), true);
+  const matched = Math.min(elective + catchTake, (input.matchUp || 0) * Math.min(salary, MATCH_PAY_2026));
+  const match = Math.min(ANNUAL_ADDITIONS_2026 - elective, (input.matchRate || 0) * matched);
+  put(Math.max(0, room - elective - catchTake - (input.mega ? match : 0)), true);
   const total = pre + roth;
-  return { salary, want, pre, roth, total, cap: room, taxRate, payUsed: budget - Math.max(0, left) };
+  return { salary, want, pre, roth, total, match, cap: room, taxRate, payUsed: budget - Math.max(0, left) };
 }
 
-// 2026 payroll taxes. Social Security wage base: SSA, $184,500. California SDI: EDD, 1.3% of all wages.
+// 2026 payroll taxes. Social Security wage base: SSA, $184,500. State disability and paid leave are added per state.
 // Additional Medicare tax thresholds are fixed in law (IRC section 3101(b)(2)).
 const SS_WAGE_BASE_2026 = 184500;
-const CA_SDI_2026 = 0.013;
 const ADD_MEDICARE = { single: 200000, joint: 250000 };
 
 /**
- * What one year of pay leaves to live on: salary minus federal and California income tax, Social
- * Security, Medicare, California SDI, and every 401(k) deposit. One earner. Pre-tax deposits come off
+ * What one year of pay leaves to live on: salary minus federal and state income tax, Social
+ * Security, Medicare, state disability and paid leave, and every 401(k) deposit. One earner. Pre-tax deposits come off
  * income tax, not payroll tax. This is the spending a plan would have to replace.
  */
 export function takeHome(input, yearsWorked, ageAtYearEnd) {
@@ -253,11 +268,17 @@ export function takeHome(input, yearsWorked, ageAtYearEnd) {
   const salary = split.salary;
   const wages = Math.max(0, salary - split.pre);
   const federal = bracketTax(Math.max(0, wages - FED[status].std), FED[status].brackets);
-  const caTaxable = Math.max(0, wages - CA[status].std);
-  const state = Math.max(0, bracketTax(caTaxable, CA[status].brackets) - caExemption(status, ageAtYearEnd, wages))
-    + (caTaxable > 1000000 ? (caTaxable - 1000000) * 0.01 : 0);
+  const place = input.state || "CA";
+  let state;
+  if (place === "CA") {
+    const caTaxable = Math.max(0, wages - CA[status].std);
+    state = Math.max(0, bracketTax(caTaxable, CA[status].brackets) - caExemption(status, ageAtYearEnd, wages))
+      + (caTaxable > 1000000 ? (caTaxable - 1000000) * 0.01 : 0);
+  } else {
+    state = globalThis.StateRetire.working(place, status === "joint", salary, split.pre);
+  }
   const payroll = 0.062 * Math.min(salary, SS_WAGE_BASE_2026) + 0.0145 * salary
-    + 0.009 * Math.max(0, salary - ADD_MEDICARE[status]) + CA_SDI_2026 * salary;
+    + 0.009 * Math.max(0, salary - ADD_MEDICARE[status]) + globalThis.StateRetire.leave(place, salary);
   const saved = split.pre + split.roth;
   const other = Math.min((input.otherSaveMonth || 0) * 12, Math.max(0, salary - federal - state - payroll - saved));
   const live = Math.max(0, salary - federal - state - payroll - saved - other);
@@ -310,7 +331,7 @@ export function taxableSocialSecurity(ss, other, filing, deflate = 1) {
 /**
  * Income tax on one year, in today's dollars.
  * Traditional withdrawals are ordinary income. Roth withdrawals are not.
- * California does not tax Social Security. Age 65 adds the extra federal
+ * California does not tax Social Security; other states' rules are in js/state-retire.js. Age 65 adds the extra federal
  * standard deduction, once per spouse: married means both are the age on the slider.
  * The temporary $6,000 senior deduction is not included.
  */
@@ -322,13 +343,17 @@ function caExemption(status, age, agi) {
   return credits.reduce((sum, credit) => sum + Math.max(0, credit - cut), 0);
 }
 
-export function taxBill(withdrawal, ss, filing, account, age, deflate = 1) {
+export function taxBill(withdrawal, ss, filing, account, age, deflate = 1, place = "CA") {
   const status = filing === "joint" ? "joint" : "single";
   const other = account === "roth" ? 0 : Math.max(0, withdrawal);
   const ssTaxable = taxableSocialSecurity(Math.max(0, ss), other, status, deflate);
   const fed = FED[status];
   const std = fed.std + (age >= 65 ? fed.aged * (status === "joint" ? 2 : 1) : 0);
   const federal = bracketTax(Math.max(0, other + ssTaxable - std), fed.brackets);
+  if (place !== "CA") {
+    const tax = globalThis.StateRetire.retired(place, status === "joint", other, ssTaxable, Math.max(0, ss), age);
+    return { federal, state: tax, total: federal + tax, ssTaxable };
+  }
   const ca = CA[status];
   const caTaxable = Math.max(0, other - ca.std);
   const regular = bracketTax(caTaxable, ca.brackets);
@@ -338,10 +363,10 @@ export function taxBill(withdrawal, ss, filing, account, age, deflate = 1) {
 }
 
 /** Withdrawal that leaves `spend` after tax. `account` may be a pre-tax share from 0 to 1. */
-export function coverSpend(spend, ss, filing, account, age, deflate = 1) {
+export function coverSpend(spend, ss, filing, account, age, deflate = 1, place = "CA") {
   const share = typeof account === "number" ? clamp(account, 0, 1) : account === "roth" ? 0 : 1;
   const quote = (w) => {
-    const bill = taxBill(w * share, ss, filing, "traditional", age, deflate);
+    const bill = taxBill(w * share, ss, filing, "traditional", age, deflate, place);
     return { withdrawal: w, bill, net: w + Math.max(0, ss) - bill.total };
   };
   const zero = quote(0);
@@ -365,10 +390,10 @@ export function spendTax(input, share) {
   const frac = share == null ? (input.account === "roth" ? 0 : 1) : clamp(share, 0, 1);
   const steadyAge = Math.max(input.retireAge, input.ssAge);
   const deflate = (age) => Math.pow(1 + input.inflation, -Math.max(0, age - input.age));
-  const steady = coverSpend(input.annualSpend, input.ssAnnual, input.filing, frac, steadyAge, deflate(steadyAge));
+  const steady = coverSpend(input.annualSpend, input.ssAnnual, input.filing, frac, steadyAge, deflate(steadyAge), input.stateLater);
   const before =
     input.ssAnnual > 0 && input.retireAge + 0.05 < input.ssAge
-      ? coverSpend(input.annualSpend, 0, input.filing, frac, input.retireAge, deflate(input.retireAge))
+      ? coverSpend(input.annualSpend, 0, input.filing, frac, input.retireAge, deflate(input.retireAge), input.stateLater)
       : null;
   return { steady, before, share: frac };
 }
@@ -442,6 +467,11 @@ const BLOCKS = (() => {
   return out;
 })();
 
+// Everything that lands in the account that year, the employer's match included.
+function deposits(split) {
+  return { pre: split.pre + split.match, roth: split.roth };
+}
+
 function buildSkeleton(input) {
   const months = Math.max(1, Math.round((input.endAge - input.age) * 12));
   const retireM = Math.max(0, Math.round((input.retireAge - input.age) * 12));
@@ -465,7 +495,7 @@ function buildSkeleton(input) {
       ssMonths,
       ageAtEnd: input.age + end / 12,
       deflate: Math.pow(1 + input.inflation, -end / 12),
-      saved: contributionSplit(input, yearsWorked, input.age + end / 12),
+      saved: deposits(contributionSplit(input, yearsWorked, input.age + end / 12)),
     });
   }
   return { months, retireM, claimM, slots };
@@ -482,8 +512,9 @@ function planWithSpend(skel, input) {
 
 let coverCache = null;
 
-function cachedCover(spend, ss, filing, share, age, deflate = 1) {
-  if (!coverCache) return coverSpend(spend, ss, filing, share, age, deflate);
+// One cache serves one plan, so the state never changes within it.
+function cachedCover(spend, ss, filing, share, age, deflate, place) {
+  if (!coverCache) return coverSpend(spend, ss, filing, share, age, deflate, place);
   // Asked millions of times, so it is found by numbers: spending, then age, then the few cases at that age.
   let ages = coverCache.get(spend);
   if (!ages) coverCache.set(spend, (ages = []));
@@ -497,7 +528,7 @@ function cachedCover(spend, ss, filing, share, age, deflate = 1) {
   }
   if (!found) cases.push((found = { ss, scale, filing, shares: new Array(1001) }));
   const step = Math.round(share * 1000);
-  return found.shares[step] || (found.shares[step] = coverSpend(spend, ss, filing, step / 1000, age, deflate));
+  return found.shares[step] || (found.shares[step] = coverSpend(spend, ss, filing, step / 1000, age, deflate, place));
 }
 
 // The real years, moved to the average you typed and stretched to the swings you typed.
@@ -592,7 +623,7 @@ function runPath(input, flow, real, stopEarly) {
     } else if (start > retireM && span === 12) {
       const total = pre + roth;
       const share = total > 1 ? pre / total : 0;
-      const bill = cachedCover(slot.spend, slot.ss, input.filing, share, slot.ageAtEnd, slot.deflate);
+      const bill = cachedCover(slot.spend, slot.ss, input.filing, share, slot.ageAtEnd, slot.deflate, input.stateLater);
       const paid = payYear(pre, roth, bill.withdrawal, bill.surplus, r);
       pre = paid.pre;
       roth = paid.roth;
@@ -606,7 +637,7 @@ function runPath(input, flow, real, stopEarly) {
       const monthRoth = slot.saved.roth / 12;
       const total = pre + roth;
       const share = total > 1 ? pre / total : 0;
-      const bill = slot.retiredMonths > 0 ? cachedCover(slot.spend, slot.ss, input.filing, share, slot.ageAtEnd, slot.deflate) : null;
+      const bill = slot.retiredMonths > 0 ? cachedCover(slot.spend, slot.ss, input.filing, share, slot.ageAtEnd, slot.deflate, input.stateLater) : null;
       const each = bill && slot.retiredMonths > 0 ? bill.withdrawal / slot.retiredMonths : 0;
       const extra = bill && slot.ssMonths > 0 ? bill.surplus / slot.ssMonths : 0;
       for (let m = start; m <= end; m++) {
@@ -897,7 +928,7 @@ export function adaptivePlan(input, opts = {}) {
   const dep = (step, y) => {
     const i = step * W + y;
     if (Number.isNaN(depPre[i])) {
-      const split = contributionSplit({ ...input, savePct: step / SHARE_STEPS }, y, input.age + y + 1);
+      const split = deposits(contributionSplit({ ...input, savePct: step / SHARE_STEPS }, y, input.age + y + 1));
       depPre[i] = split.pre;
       depRoth[i] = split.roth;
     }
@@ -937,7 +968,7 @@ export function adaptivePlan(input, opts = {}) {
       if (!slot) break;
       const total = pre + roth;
       const share = total > 1 ? pre / total : 0;
-      const bill = cachedCover(slot.spend, slot.ss, input.filing, share, slot.ageAtEnd, slot.deflate);
+      const bill = cachedCover(slot.spend, slot.ss, input.filing, share, slot.ageAtEnd, slot.deflate, input.stateLater);
       const paid = payYear(pre, roth, bill.withdrawal, bill.surplus, real[y]);
       if (paid.broke) return false;
       pre = paid.pre;
@@ -1119,7 +1150,7 @@ export function oddsFrom(input, k, pre, roth, pct, futures = FUTURES) {
       if (!slot) break;
       const total = a + b;
       const share = total > 1 ? a / total : 0;
-      const bill = cachedCover(slot.spend, slot.ss, input.filing, share, slot.ageAtEnd, slot.deflate);
+      const bill = cachedCover(slot.spend, slot.ss, input.filing, share, slot.ageAtEnd, slot.deflate, input.stateLater);
       const paid = payYear(a, b, bill.withdrawal, bill.surplus, r[y]);
       if (paid.broke) alive = false;
       a = paid.pre;

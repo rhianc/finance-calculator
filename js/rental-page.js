@@ -17,7 +17,8 @@
   var lastRace = null;
   var kellyChart = null;
   var kellyPick;            // The bet found last: null for none, undefined before the first search.
-  var rentTyped = false;    // A rent you typed stays until the place changes.
+  var rentLean = 1;         // Your rent against the usual one for this price and place. It holds as either changes.
+  var rentAsk = 0;          // A rent that came in a link, until the usual one is known.
   var operator = false;
   var PLAN_NAMES = {
     one: 'Buy one home, then stocks',
@@ -188,8 +189,26 @@
     var place = HomeMarkets.place(marketCode(), $('city').value);
     if (!place || !(place.grossYield > 0)) return;
     var price = Math.max(0, readNum('home-price'));
-    if (rentTyped) return;
-    setRange('rent', RentalModel.marketRent(place.grossYield, place.yieldAnchor, price));
+    var usual = RentalModel.marketRent(place.grossYield, place.yieldAnchor, price);
+    if (rentAsk > 0 && usual > 0) rentLean = rentAsk / usual;
+    rentAsk = 0;
+    setRange('rent', usual * rentLean);
+  }
+
+  function usualRent() {
+    var place = HomeMarkets.place(marketCode(), $('city').value);
+    return place && place.grossYield > 0 ? RentalModel.marketRent(place.grossYield, place.yieldAnchor, Math.max(0, readNum('home-price'))) : 0;
+  }
+
+  // Under the rent slider: what sets the rent, and how far yours is from it.
+  function paintRentNote() {
+    var usual = usualRent();
+    var off = Math.round(100 * (rentLean - 1));
+    var opt = $('city').value ? $('city').selectedOptions[0] : $('state').selectedOptions[0];
+    $('rent-note').hidden = !(usual > 0);
+    $('rent-usual').textContent = off === 0 ? 'Usual rent for ' + money(readNum('home-price')) + ' in ' + opt.textContent + '.'
+      : Math.abs(off) + '% ' + (off > 0 ? 'over' : 'under') + ' the usual ' + money(Math.round(usual / 25) * 25) + '.';
+    $('rent-reset').hidden = off === 0;
   }
 
   function applyPropertyTax() {
@@ -701,7 +720,7 @@
     $('state').value = at.code;
     fillCities();
     $('city').value = at.city.id;
-    rentTyped = false;
+    rentLean = 1;
     setRange('home-price', Math.round(at.yieldAnchor / 5000) * 5000);
     syncDownFromPct();
     applyAppreciation();
@@ -954,6 +973,7 @@
     var set = readRace();
     clearTimeout(slowTimer);
     var race = mainRun(input, Object.assign({}, set, { sims: fast ? 80 : 300 }), true);
+    paintRentNote();
     renderHeadline(race, set);
     renderRace(race);
     renderMetrics(input, result);
@@ -1144,7 +1164,7 @@
       if (!same && String(raw) !== '') params.set(item.key, item.text ? raw : String(raw));
     });
     if (operator) params.set('mode', 'operator');
-    if (rentTyped) params.set('ask', String(Math.round(readNum('rent'))));
+    if (rentLean !== 1) params.set('ask', String(Math.round(readNum('rent'))));
     Page.links.write(params);
     var next = params.toString();
     if (next) next = 'share=1&' + next;
@@ -1193,7 +1213,7 @@
     if (q.get('basis') === 'history') $('basis').value = 'history';
     if (q.get('exit') === 'keep') $('exit').value = 'keep';
     setMode(q.get('mode') === 'operator');
-    if (q.has('ask')) { setRange('rent', parseNum(q.get('ask'))); rentTyped = true; }
+    if (q.has('ask')) rentAsk = parseNum(q.get('ask'));
     SHARE.slice(9).forEach(function (item) {
       if (!q.has(item.key)) return;
       var el = $(item.id);
@@ -1230,7 +1250,6 @@
     var slider = event.target.type === 'range';
     if (!slider && MONEY_IDS.indexOf(id) !== -1 && event.type === 'input') formatMoneyLive(event.target);
     if (slider) paintSlider(event.target);
-    if (id === 'state' || id === 'city') rentTyped = false;
     if (id === 'state') {
       fillCities();
       applyAppreciation();
@@ -1258,7 +1277,8 @@
         applyRent();
       }
     } else if (id === 'rent') {
-      rentTyped = true;
+      rentLean = usualRent() > 0 ? readNum('rent') / usualRent() : 1;
+      if (Math.abs(rentLean - 1) < 0.01) rentLean = 1;
     } else if (id === 'op-discount') {
       syncDownFromPct();
     } else if (id === 'down-amt') {
@@ -1282,6 +1302,12 @@
   document.body.addEventListener('change', onEdit);
 
   $('mode-passive').addEventListener('click', function () { switchMode(false); });
+  $('rent-reset').addEventListener('click', function () {
+    rentLean = 1;
+    applyRent();
+    refresh();
+    scheduleQuery();
+  });
   $('mode-operator').addEventListener('click', function () { switchMode(true); });
 
   Page.onOpen('kelly', function () { drawKelly(); });

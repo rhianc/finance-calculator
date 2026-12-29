@@ -9,15 +9,15 @@
 <meta name="theme-color" content="#0e0e0c" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <title>Rent it out?</title>
-<link rel="stylesheet" href="css/styles.css?v=43">
+<link rel="stylesheet" href="css/styles.css?v=44">
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js">
 </head>
 <body>
 <header class="wrap">
   <nav class="pages" aria-label="Which comparison">
-    <a href="index.html?v=20">Live in it</a>
-    <a href="rental.html?v=20" aria-current="page">Rent it out</a>
-    <a href="retirement.html?v=20">Retire</a>
+    <a href="index.html?v=21">Live in it</a>
+    <a href="rental.html?v=21" aria-current="page">Rent it out</a>
+    <a href="retirement.html?v=21">Retire</a>
   </nav>
   <h1>Rent it out?</h1>
   <p class="lede">How much of your money belongs in rentals, and how much in stocks.</p>
@@ -68,6 +68,7 @@
           <div class="vrange">
             <input id="rent" type="range" min="0" max="15000" step="25" value="1950">
           </div>
+          <p class="hint" id="rent-note" hidden><span id="rent-usual"></span> <button type="button" class="textbtn" id="rent-reset" hidden>Reset</button></p>
         </div>
         <div class="slider">
           <div class="slider-row">
@@ -881,6 +882,6 @@
 <script src="js/heatmap.js?v=1"></script>
 <script src="js/knobs.js?v=3"></script>
 <script src="js/growth.js?v=1"></script>
-<script src="js/rental-page.js?v=53"></script>
+<script src="js/rental-page.js?v=54"></script>
 </body>
 </html>

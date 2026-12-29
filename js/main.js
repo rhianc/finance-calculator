@@ -462,7 +462,7 @@
     if (!c.ok.spare) bad.push('your pay would not cover the month');
     var link = document.createElement('a');
     link.href = '#carry';
-    link.textContent = 'Can you carry it?';
+    link.textContent = 'Can you afford it?';
     $('stat-carry').hidden = !bad.length;
     $('stat-carry').replaceChildren(bad.length ? bad.join(', and ').replace(/^./, function (c) { return c.toUpperCase(); }) + '. ' : '', link);
     Page.answer('carry', !c.ok.close ? 'No, short of cash' : !c.ok.debt || !c.ok.spare ? 'Not on this income' : !c.ok.months ? 'Tight on savings' : 'Yes, up to ' + cap, c.passes ? 'pos' : 'neg');
