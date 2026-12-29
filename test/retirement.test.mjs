@@ -1,6 +1,6 @@
 import "../js/taxes.js";
 import "../js/state-retire.js";
-import { normalize, project, contributionSplit, taxableSocialSecurity, taxBill, coverSpend, compoundReal, marginalRate, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan, oddsFrom, socialSecurity, DEFAULTS } from "../js/retirement-model.js";
+import { normalize, project, contributionSplit, taxableSocialSecurity, taxBill, coverSpend, compoundReal, marginalRate, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan, savePlan, irsCap, oddsFrom, socialSecurity, DEFAULTS } from "../js/retirement-model.js";
 
 let failed = 0;
 function check(name, cond) { print((cond ? "ok  " : "FAIL ") + name); if (!cond) failed += 1; }
@@ -138,4 +138,16 @@ if (failed) { print(failed + " failed"); } else print("all passed");
   if (!(mid(plan.plans[0].rough) > mid(nine))) throw new Error("below-average markets need more than typical ones");
   if (Math.abs(plan.youOdds - planCheck(input, 0).success) > 0.04) throw new Error("your rate's odds today are close to the verdict");
   print("ok  amount to save: careful plan starts higher, ends lower; rough markets need more; matches the simulation");
+}
+
+{
+  const raw = normalize({});
+  const input = { ...raw, annualSpend: planSpend(raw) };
+  const plan = savePlan(input);
+  const need = plan.past[0].typical[0];
+  if (!plan.plans[0].typical[0].over || need.over || !(need.saved > plan.limits[0])) throw new Error("past the limit, the page can still say how much");
+  if (plan.limits[0] !== irsCap(29, false)) throw new Error("the limit is this year's");
+  if (oddsFrom({ ...input, mega: true }, 0, input.balance, 0, need.payShare) < 0.9) throw new Error("and that amount lasts in 9 of 10");
+  if (savePlan({ ...input, retireAge: 70, annualSpend: 50000 }).past.some(Boolean)) throw new Error("nothing extra when the 401(k) is enough");
+  print("ok  needing more than the 401(k) takes still gives an amount");
 }

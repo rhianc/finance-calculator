@@ -1128,6 +1128,20 @@ export function adaptivePlan(input, opts = {}) {
 }
 
 /**
+ * adaptivePlan, and where some year needs more than the 401(k) takes, the same plan with that limit lifted to the
+ * $72,000 the tax code allows, so the page can say how much more. `limits` is the plain 401(k) limit at each age.
+ */
+export function savePlan(input) {
+  const plan = adaptivePlan(input);
+  const short = (p) => p.typical.some((r) => r.over) || p.rough.some((r) => r.over);
+  // Only the levels of safety that need it: each one worked out twice takes time.
+  const again = input.mega ? [] : plan.plans.filter(short).map((p) => p.threshold);
+  const lifted = again.length ? adaptivePlan({ ...input, mega: true }, { thresholds: again }).plans : [];
+  const past = plan.plans.map((p) => lifted.find((l) => l.threshold === p.threshold) || null);
+  return { ...plan, past, limits: plan.ages.map((age) => irsCap(age + 1, false)) };
+}
+
+/**
  * Exact check for adaptivePlan: from pockets at the start of working year k, saving `pct` every year to retirement,
  * the share of the 280 futures (as adaptivePlan draws them) that never run out, simulated year by year.
  */

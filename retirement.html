@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e0c" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<title>Will it last?</title>
+<title>Saving enough?</title>
 <link rel="stylesheet" href="css/styles.css?v=44">
 <style>
   .legend {
@@ -88,7 +88,8 @@
   .stage .chart-box.tall { position: relative; }
   .legend i.bar { height: 0.7rem; width: 0.55rem; border-radius: 2px; }
   .legend i.dash { height: 0; border-radius: 0; border-top: 2px dashed currentColor; background: none; }
-  #save-years .plot-name { margin-top: 0.9rem; }
+  #balance .vs { margin-top: 0.6rem; }
+  .answer .start-empty { grid-column: 1 / -1; }
   .safe { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
   .plan-table { margin-top: 0.9rem; }
   .start-empty {
@@ -114,17 +115,6 @@
     border-radius: 999px;
     cursor: pointer;
   }
-  .save-big {
-    margin: 0.35rem 0 0;
-    font-family: var(--serif);
-    font-size: 2rem;
-    font-weight: 600;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-    color: var(--good);
-  }
-  .save-unit { font-family: var(--sans); font-size: 0.95rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
-  .save-sub { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
   .pills.small { width: fit-content; }
   .pills.small button { min-height: 1.9rem; padding: 0.2rem 0.65rem; font-size: 0.74rem; }
   .plan-card h2 { margin-bottom: 0.2rem; }
@@ -161,7 +151,6 @@
   .plan-table .none { color: var(--rent); font-weight: 600; }
   .plan-table .zero { color: var(--good); font-weight: 650; }
   @media (max-width: 640px) {
-    .save-big { font-size: 1.7rem; }
     .legend { margin-top: 0.2rem; }
     .plan-table { font-size: 0.8rem; }
     .plan-table .hide-sm { display: none; }
@@ -175,39 +164,43 @@
   .controls .fold .pills { background: var(--line); }
   .field .pills button { padding: 0.4rem 0.6rem; }
   .row-body .chart-box.tall { height: 260px; }
-  .save-big.over { color: var(--rent); }
   .meta > div { display: flex; flex-direction: column; justify-content: space-between; }
 </style>
 </head>
 <body>
 <header class="wrap">
   <nav class="pages" aria-label="Which comparison">
-    <a href="index.html?v=21">Live in it</a>
-    <a href="rental.html?v=21">Rent it out</a>
-    <a href="retirement.html?v=21" aria-current="page">Retire</a>
+    <a href="index.html?v=22">Live in it</a>
+    <a href="rental.html?v=22">Rent it out</a>
+    <a href="retirement.html?v=22" aria-current="page">Retire</a>
   </nav>
-  <h1>Will it last?</h1>
-  <p class="lede">Save, retire, and see how often the money lasts.</p>
+  <h1>Saving enough?</h1>
+  <p class="lede">What to save each year so your money outlasts you. Today's dollars.</p>
 </header>
 
 <main class="wrap layout">
   <div class="stick-scope">
-    <section class="card stage" aria-label="Your money by age">
-      <p class="plot-name">Your money by age, today's dollars</p>
+    <section class="card stage" aria-label="What to save each year">
+      <p class="plot-name">What to save each year so the money lasts</p>
       <div class="chart-box tall">
-        <canvas id="pathChart" role="img" aria-label="Your balance by age"></canvas>
+        <canvas id="startChart" role="img" aria-label="What to save each year"></canvas>
       </div>
-      <div class="legend" id="legend"></div>
-      <p class="plot-note" id="path-note" hidden></p>
+      <div class="legend" id="start-legend"></div>
     </section>
     <section class="card answer" aria-label="The answer">
-      <div class="surplus" id="stat-lasts" aria-live="polite"><span class="surplus-k" id="lasts-k">Your money lasts in</span><span class="surplus-v" id="lasts-v">Counting…</span></div>
-      <table class="vs">
-        <thead><tr><td></td><th scope="col" id="vs-at">At 65</th><th scope="col">Runs out</th></tr></thead>
-        <tbody id="vs-body"></tbody>
-      </table>
-      <p class="fine" id="vs-note"></p>
-      <p class="flag" id="ways" hidden></p>
+      <div class="surplus" aria-live="polite"><span class="surplus-k">Save this year</span><span class="surplus-v" id="save-big">Counting…</span></div>
+      <div class="safe">
+        <span class="plot-name">How safe?</span>
+        <div class="pills small" role="radiogroup" aria-label="How many markets the money should last in">
+          <button type="button" data-conf="0" aria-pressed="true">Lasts in 9 of 10</button>
+          <button type="button" data-conf="1" aria-pressed="false">3 of 4</button>
+          <button type="button" data-conf="2" aria-pressed="false">Half</button>
+        </div>
+      </div>
+      <p class="fine" id="save-sub"></p>
+      <p class="flag" id="lasts-now" hidden></p>
+      <p class="fine" id="ways" hidden></p>
+      <p class="start-empty" id="start-empty" hidden></p>
       <p class="flag plain" id="match-flag" hidden></p>
     </section>
     <section class="card controls" aria-label="What you can change">
@@ -435,32 +428,26 @@
   <div class="rows-col">
     <section class="card rows">
       <h2>The plan</h2>
-      <details class="row" id="schedule">
-        <summary><span class="q">How much to save?</span><span class="a" id="schedule-a"></span></summary>
+      <details class="row" id="balance" open>
+        <summary><span class="q">Your money by age</span><span class="a" id="balance-a"></span></summary>
         <div class="row-body">
-          <div class="safe">
-            <span class="plot-name">How safe?</span>
-            <div class="pills small" role="radiogroup" aria-label="How many markets the money should last in">
-              <button type="button" data-conf="0" aria-pressed="true">Lasts in 9 of 10</button>
-              <button type="button" data-conf="1" aria-pressed="false">3 of 4</button>
-              <button type="button" data-conf="2" aria-pressed="false">Half</button>
-            </div>
-          </div>
-          <p class="save-big" id="save-big">Counting…</p>
-          <p class="save-sub" id="save-sub"></p>
-          <p class="start-empty" id="start-empty" hidden></p>
-          <div id="save-years" hidden>
-          <p class="plot-name">What to save each year from here</p>
-          <p class="fine">If markets are typical you can ease off. If they are weak you save more, for longer.</p>
+          <p class="fine" id="vs-note"></p>
           <div class="chart-box tall">
-            <canvas id="startChart" role="img" aria-label="What to save each year"></canvas>
+            <canvas id="pathChart" role="img" aria-label="Your balance by age"></canvas>
           </div>
-          <div class="legend" id="start-legend"></div>
-          <details class="why">
-            <summary>See the numbers</summary>
-            <table class="plan-table" id="plan-table"></table>
-          </details>
-          </div>
+          <div class="legend" id="legend"></div>
+          <p class="plot-note" id="path-note" hidden></p>
+          <table class="vs">
+            <thead><tr><td></td><th scope="col" id="vs-at">At 65</th><th scope="col">Runs out</th></tr></thead>
+            <tbody id="vs-body"></tbody>
+          </table>
+        </div>
+      </details>
+      <details class="row" id="schedule">
+        <summary><span class="q">Year by year</span><span class="a" id="schedule-a"></span></summary>
+        <div class="row-body">
+          <p class="fine">Save this year's amount, then check again next year. If markets are typical you can ease off. If they are weak you save more, for longer.</p>
+          <table class="plan-table" id="plan-table"></table>
           <p class="fine" id="plan-lead"></p>
         </div>
       </details>
@@ -574,7 +561,7 @@
           </details>
           <details class="topic">
             <summary>How much to save</summary>
-                  <p>How much to save? holds spending fixed at \(K\) and answers two things: how much to put in the 401(k) this year, and what that leaves for later years.</p>
+                  <p>The top of the page holds spending fixed at \(K\) and answers two things: how much to put in the 401(k) this year, and what that leaves for later years.</p>
             <p>At each working age the page asks: from the balance you have, what share \(q\) of pay, saved every year from now until you retire, lasts in 9 of 10 futures (or 3 of 4, or half, from the buttons)? This year's amount is that \(q\) of this year's pay, through the same caps, catch-up, Roth, and mega backdoor rules as above.</p>
                   <p>Then a year passes and the question is asked again from the new balance.</p>
             <p>The first column walks typical markets: at every age the balance has grown like the middle of all histories, half did better and half worse, about 3.7% a year after inflation.</p>
@@ -612,6 +599,6 @@
 <script src="js/growth.js?v=1"></script>
 <script src="js/taxes.js?v=14"></script>
 <script src="js/state-retire.js?v=1"></script>
-<script type="module" src="js/retirement.js?v=35"></script>
+<script type="module" src="js/retirement.js?v=36"></script>
 </body>
 </html>

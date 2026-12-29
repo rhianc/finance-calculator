@@ -1,4 +1,4 @@
-import { DEFAULTS, normalize, project, spendTax, contributionSplit, takeHome, retireNeed, lifeNeed, planSpend, planCheck, adaptivePlan, compoundReal, socialSecurity } from "./retirement-model.js?v=26";
+import { DEFAULTS, normalize, project, spendTax, contributionSplit, takeHome, retireNeed, lifeNeed, planSpend, planCheck, savePlan, compoundReal, socialSecurity } from "./retirement-model.js?v=27";
 
 // Nothing is remembered between visits: every visit starts from the defaults (or a shared link's values).
 // Earlier versions saved the plan in the browser; that copy is cleared on load.
@@ -35,7 +35,7 @@ export function boot(root) {
     $("state").add(new Option(names[code], code));
     $("state-later").add(new Option(names[code], code));
   });
-  const sweep = makeSweeper("plan", (input) => adaptivePlan(input), (res) => {
+  const sweep = makeSweeper("plan", (input) => savePlan(input), (res) => {
     lastPlan = res;
     saveHover = null;
     if (!res.error) showStocks(res);
@@ -295,10 +295,12 @@ export function boot(root) {
     const ok = check.success >= 0.9;
     $("burn-avg").classList.toggle("pos", ok);
     $("burn-avg").classList.toggle("neg", !ok);
-    const card = $("stat-lasts");
-    card.className = "surplus " + (ok ? "pos" : "neg");
-    $("lasts-k").textContent = "Your money lasts to " + input.endAge + " in";
-    $("lasts-v").textContent = (pct >= 100 ? "Over 99" : pct <= 0 ? "Under 1" : pct) + " of 100 markets";
+    const lasts = (pct >= 100 ? "over 99" : pct <= 0 ? "under 1" : pct) + " of 100 markets";
+    const yours = contributionSplit(input, 0, input.age + 1).total;
+    $("lasts-now").hidden = false;
+    $("lasts-now").style.color = ok ? "var(--good)" : "";
+    $("lasts-now").textContent = "Saving " + money(yours) + " as you do now, it lasts to " + input.endAge + " in " + lasts + ".";
+    answer("balance", "Lasts in " + lasts.replace(" markets", ""), ok ? "pos" : "neg");
     $("vs-at").textContent = "At " + input.retireAge;
     const body = $("vs-body");
     body.replaceChildren();
@@ -313,11 +315,10 @@ export function boot(root) {
     const ways = [];
     if (!ok) {
       if (check.retireAt !== Infinity && check.retireAt != null) ways.push("retire at " + check.retireAt);
-      if (check.saveAt != null && !check.saveCapped) ways.push("save " + Math.round(check.saveAt * 100) + "% of pay");
       ways.push("spend " + money(cautious.burn) + " a year");
     }
     $("ways").hidden = ok;
-    $("ways").textContent = ok ? "" : "To last in 90 of 100: " + (ways.length > 1 ? ways.slice(0, -1).join(", ") + ", or " : "") + ways[ways.length - 1] + ".";
+    $("ways").textContent = ok ? "" : "Other ways to reach 90 of 100: " + (ways.length > 1 ? ways.slice(0, -1).join(", ") + ", or " : "") + ways[ways.length - 1] + ".";
     const usualMatch = Math.round(input.matchRate * 100) === DEFAULTS.matchPct && trimNum(input.matchUp * 100) === String(DEFAULTS.matchUpPct);
     const split = contributionSplit(input, 0, input.age + 1);
     const most = contributionSplit({ ...input, savePct: 1 }, 0, input.age + 1).match;
@@ -470,10 +471,11 @@ export function boot(root) {
 
   const observer = new ResizeObserver(() => redraw());
   observer.observe(chart.parentElement);
+  observer.observe($("startChart").parentElement);
   function redraw() {
     if (lastPaths) drawPaths(chart, lastPaths.paths, lastPaths.input, hoverAge, $("legend"));
     else schedule();
-    if ($("schedule").open) paintPlan();
+    paintPlan();
   }
 
   function paintPlan() {
@@ -504,10 +506,10 @@ export function boot(root) {
     saveHover = age;
     paintPlan();
   });
-  const onSchedule = () => {
-    if ($("schedule").open) requestAnimationFrame(paintPlan);
+  const onBalance = () => {
+    if ($("balance").open) requestAnimationFrame(redraw);
   };
-  $("schedule").addEventListener("toggle", onSchedule);
+  $("balance").addEventListener("toggle", onBalance);
   const onConf = (event) => {
     const pick = event.target.closest("[data-conf], [data-turn-mega]");
     if (!pick || !root.contains(pick)) return;
@@ -533,7 +535,7 @@ export function boot(root) {
     copy.removeEventListener("click", onCopy);
     observer.disconnect();
     root.removeEventListener("click", onConf);
-    $("schedule").removeEventListener("toggle", onSchedule);
+    $("balance").removeEventListener("toggle", onBalance);
     clearTimeout(liveTimer);
     clearTimeout(frame);
   };
@@ -601,7 +603,7 @@ function makeSweeper(kind, compute, onDone) {
     }, 0);
   };
   try {
-    worker = new Worker(new URL("./start-worker.js?v=8", import.meta.url), { type: "module" });
+    worker = new Worker(new URL("./start-worker.js?v=9", import.meta.url), { type: "module" });
   } catch (err) {
     worker = null;
   }
@@ -668,7 +670,7 @@ function barGeometry(w, first, last) {
  * Both charts on this page: a bar for every age in a typical market, a dashed line for a worse one.
  * `key` lists what is drawn and doubles as the read-out when an age is picked.
  */
-function drawBars(canvas, legend, { first, bars, dash, mark, labels, key, hover, note }) {
+function drawBars(canvas, legend, { first, bars, dash, limit, mark, labels, key, hover, note }) {
   const w = canvas.parentElement.clientWidth;
   const h = canvas.parentElement.clientHeight;
   if (w < 10 || h < 10) return;
@@ -685,7 +687,7 @@ function drawBars(canvas, legend, { first, bars, dash, mark, labels, key, hover,
   const g = barGeometry(w, first, last);
   const padT = 20;
   const padB = 22;
-  const top = Math.max(1000, ...bars.map((b) => b.v), ...dash.filter((v) => v != null));
+  const top = Math.max(1000, ...bars.map((b) => b.v), ...dash.filter((v) => v != null), ...(limit || []));
   const step = niceCeil(top / 4);
   const rows = Math.max(2, Math.ceil(top / step - 1e-9));
   const yOf = (v) => padT + (1 - v / (step * rows)) * (h - padT - padB);
@@ -740,6 +742,7 @@ function drawBars(canvas, legend, { first, bars, dash, mark, labels, key, hover,
     ctx.stroke();
     ctx.restore();
   };
+  if (limit) stroke(limit, ink, 1.4, []);
   stroke(dash, themeColor("--rent"), 2.2, [6, 4]);
   if (mark != null) {
     const x = g.xOf(mark) - g.slot / 2;
@@ -883,12 +886,14 @@ function smoothRows(rows) {
 /** How much to save: this year's amount for the chosen plan, then a schedule for typical and below-average markets. */
 function paintSave(res, conf, hover, $) {
   const input = res.input;
-  const plan = res.plans[conf] || res.plans[0];
+  // Past the 401(k) limit in any year: draw what it would take, with the limit marked.
+  const past = res.past[conf];
+  const plan = past || res.plans[conf];
   const typ = smoothRows(plan.typical);
   const rough = smoothRows(plan.rough);
   const you = res.you;
   const now = plan.typical[0];
-  const limit = input.mega ? "401(k) and mega backdoor" : "401(k)";
+  const extra = past && !now.over ? now.saved - res.limits[0] : 0;
   const stop = stopAge(plan.typical);
 
   // The answer: this year's amount.
@@ -896,33 +901,36 @@ function paintSave(res, conf, hover, $) {
   const sub = $("save-sub");
   const banner = $("start-empty");
   if (now.over) {
-    big.classList.add("over");
-    big.textContent = "More than the " + limit + " takes";
-    sub.textContent = "Even the limit is not enough. You save " + money(you[0].saved) + " now (" + payPct(you[0].payShare) + " of pay).";
-    banner.hidden = !!input.mega;
-    banner.innerHTML = input.mega ? "" : 'The mega backdoor raises the limit to $72,000. <button type="button" data-turn-mega="1">Try it</button>';
-  } else {
+    big.style.color = "var(--rent)";
+    big.textContent = "Over " + money(Math.floor(now.saved / 100) * 100);
+    sub.textContent = "Even the most the tax code allows is not enough. You save " + money(you[0].saved) + " now. Retire later or spend less.";
     banner.hidden = true;
-    big.classList.remove("over");
-    big.innerHTML = money(now.saved) + '<span class="save-unit"> this year</span>';
-    sub.textContent = payPct(now.payShare) + " of pay, to last in " + PLAN_FOR[conf].name + ". You save " + money(you[0].saved) + " now.";
+  } else {
+    banner.hidden = extra < 1;
+    banner.innerHTML = money(Math.max(0, extra)) + ' of that is over your 401(k) limit. If your plan has a mega backdoor Roth, it can go there. ' +
+      'In a regular account you would need a bit more, since growth is taxed. <button type="button" data-turn-mega="1">Use mega backdoor</button>';
+    big.style.color = now.saved > you[0].saved + 50 ? "var(--rent)" : "var(--good)";
+    big.textContent = money(Math.round(now.saved / 100) * 100);
+    sub.textContent = (past ? "To last in " : payPct(now.payShare) + " of pay, to last in ") + PLAN_FOR[conf].name + ". You save " + money(you[0].saved) + " now.";
   }
 
-  paintPlanTable(res, conf, $, typ, rough);
+  paintPlanTable(res, conf, $, plan, typ, rough);
 
   const [green, warm] = ["--good", "--rent"].map(themeColor);
   const amount = (r) => (r.over ? "over the limit" : r.saved > 0 ? moneyShort(r.saved) : "nothing");
   const labels = [];
-  if (now.over) labels.push({ age: input.age + (input.retireAge - input.age) / 3, v: typ[0].saved, text: "The limit, not enough", color: warm });
+  if (now.over) labels.push({ age: input.age + (input.retireAge - input.age) / 3, v: typ[0].saved, text: "The most allowed, not enough", color: warm });
   if (stop != null) labels.push({ age: stop, v: 0, text: "Can stop at " + stop, color: green });
   const key = [];
   if (typ.some((r) => !r.over)) key.push({ name: "If markets are typical", color: green, kind: "bar", at: (i) => amount(typ[i]) });
-  if (typ.some((r) => r.over)) key.push({ name: "The limit, not enough", color: warm, kind: "bar", at: (i) => (typ[i].over ? moneyShort(typ[i].saved) : "no") });
+  if (typ.some((r) => r.over)) key.push({ name: "The most allowed, not enough", color: warm, kind: "bar", at: (i) => (typ[i].over ? moneyShort(typ[i].saved) : "no") });
   if (rough.some((r) => !r.over)) key.push({ name: "If markets are weak", color: warm, kind: "dash", at: (i) => amount(rough[i]) });
+  if (past) key.push({ name: "401(k) limit", color: themeColor("--ink"), at: (i) => moneyShort(res.limits[i]) });
   drawBars($("startChart"), $("start-legend"), {
     first: input.age,
     bars: typ.map((r, i) => ({ v: r.saved, color: r.over ? warm : green, alpha: r.over ? 0.45 : i === 0 ? 1 : 0.62 })),
     dash: rough.map((r) => (r.over ? null : r.saved)),
+    limit: past ? res.limits : null,
     labels,
     hover,
     key,
@@ -930,16 +938,14 @@ function paintSave(res, conf, hover, $) {
   });
 }
 
-function paintPlanTable(res, conf, $, typ, rough) {
+function paintPlanTable(res, conf, $, plan, typ, rough) {
   const input = res.input;
-  const spec = PLAN_FOR[conf] || PLAN_FOR[0];
-  const plan = res.plans[conf] || res.plans[0];
   const lead = $("plan-lead");
   const table = $("plan-table");
   // With every year over the limit there is nothing to draw: the headline already says so.
   const none = plan.typical.every((r) => r.over) && plan.rough.every((r) => r.over);
-  $("save-years").hidden = none;
-  if (none) lead.textContent = "Retire later, spend less, or try the mega backdoor.";
+  table.hidden = none;
+  if (none) lead.textContent = "Retire later or spend less.";
   else lead.textContent = input.matchRate * input.matchUp > 0 ? "Your employer's match comes on top. Even once you can stop, save enough to get it." : "";
   const ages = [input.age];
   for (let a = Math.ceil((input.age + 1) / 5) * 5; a < input.retireAge; a += 5) ages.push(a);
